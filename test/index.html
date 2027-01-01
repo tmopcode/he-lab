@@ -1,0 +1,27 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEON / 87S · Turbo Key</title>
+<link rel="stylesheet" href="./style.css">
+<header><strong>NEON <i>/</i> 87S</strong><span>개인용 실험판</span></header>
+<main>
+<p>Turbo Key 시뮬레이터 · USB 통신 없음</p>
+<h1>고급 설정</h1>
+<nav><button data-tab="turbo" class="sel">Turbo Key</button><button data-tab="test">입력 테스트</button></nav>
+<section id="turbo">
+<div class="line"><h2>키 선택</h2><span id="count"></span></div>
+<div class="scroll"><div id="board"></div></div>
+<p>파란색은 선택한 키, 민트색은 Turbo Key가 설정된 키입니다. 키를 선택해 누름 시간과 다음 입력까지의 간격을 조정하세요.</p>
+<div class="box">
+<div><small>선택한 키</small><h2 id="name"></h2><label><input type="checkbox" id="enabled"> 터보 사용</label></div>
+<label>누름 시간 (ms)<input type="number" min="1" max="1000" id="down"></label>
+<label>대기 시간 (ms)<input type="number" min="1" max="1000" id="gap"></label>
+<div><small>초당 입력 횟수</small><h2 id="rate"></h2><button class="primary" id="save">브라우저에 저장</button></div>
+</div><p id="notice" role="status"></p>
+<button id="export">설정 내보내기</button> <button id="load">가져오기</button><input hidden id="file" type="file" accept=".json">
+</section>
+<section id="test" hidden>
+<h2>동시 입력 테스트</h2><p>아래 시작 버튼을 누른 뒤 W와 설정한 키를 같이 누르세요. 화면의 키를 마우스로 눌러 고정할 수도 있습니다. 장치의 기존 매크로가 켜져 있으면 실제 키 대신 매크로 출력이 들어올 수 있습니다.</p>
+<button class="primary" id="start">테스트 시작</button> <button id="stop">모두 해제</button><button id="sample">W + 4 + 5 예시 테스트</button><p id="live" role="status"></p><p id="wstate" role="status">W 입력 대기</p><div id="pad"></div><p>W 입력은 브라우저와 화면 버튼 기준이며 모의 출력은 Turbo Key 계산 결과입니다. W에 Turbo Key를 지정하면 출력도 반복됩니다. 각 버튼의 숫자는 시뮬레이션에서 감지한 누름 횟수입니다. 브라우저 타이머 때문에 실제 기기 속도와 다를 수 있습니다.</p>
+</section>
+
+<footer>시뮬레이션 전용 · 저장한 터보 설정은 이 브라우저에서만 적용되며 게임이나 키보드에 전송되지 않습니다.</footer>
+</main><script src="./engine.js"></script><script src="./app.js"></script></html>

@@ -1,0 +1,1 @@
+const t="分裂",i={"F13 Layerout":"F13配列","Split Backspace":"分裂Backspace","Split Left Shift":"分裂左Shift","Split Right Shift":"分裂右Shift","Bottom Space":"空格配列","Split Space":"分裂空格","Split backspace":"分裂Backspace","Split right shift":"分裂右Shift","625U":"625U","7U":"7U",Split:t};export{t as Split,i as default};

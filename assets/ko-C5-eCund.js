@@ -1,0 +1,1 @@
+const t="분할",i={"F13 Layerout":"F13 레이아웃","Split Backspace":"분할 Backspace","Split Left Shift":"분할 왼쪽 Shift","Split Right Shift":"분할 오른쪽 Shift","Bottom Space":"스페이스 레이아웃","Split Space":"분할 스페이스","Split backspace":"분할 Backspace","Split right shift":"분할 오른쪽 Shift","625U":"625U","7U":"7U",Split:t};export{t as Split,i as default};

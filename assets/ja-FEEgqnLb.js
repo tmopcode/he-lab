@@ -1,0 +1,1 @@
+const t="スプリット",i={"F13 Layerout":"F13レイアウト","Split Backspace":"スプリットBackspace","Split Left Shift":"スプリット左Shift","Split Right Shift":"スプリット右Shift","Bottom Space":"スペースレイアウト","Split Space":"スプリットスペース","Split backspace":"スプリットBackspace","Split right shift":"スプリット右Shift","625U":"625U","7U":"7U",Split:t};export{t as Split,i as default};
