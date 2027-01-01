@@ -27,8 +27,8 @@ function active(value){
  busy=value
  el('back').hidden=value
  file.disabled=value||started||!!dev
- pair.disabled=value||started||!data||!!dev
- flash.disabled=value||started||!dev||!before
+ pair.disabled=value||started||!data||(!!dev&&!removed)
+ flash.disabled=value||started||removed||!dev?.opened||!before
  retry.disabled=value
 }
 window.addEventListener('beforeunload',e=>{if(busy&&started){e.preventDefault();e.returnValue=''}})
@@ -120,9 +120,11 @@ pair.onclick=async()=>{
  try{
   d=await choose()
   const current=await identify(d)
-  dev=d;before=current;el('before').textContent=current.label
+  if(before&&before.id!==current.id)throw Error('different')
+  if(!d.opened)throw Error('closed')
+  removed=false;returned=false;dev=d;before=current;el('before').textContent=current.label
   status('설치할 버전을 확인하고 플래시를 누르세요.')
- }catch{if(d?.opened)await d.close().catch(()=>{});status('연결 또는 버전 조회 실패. 다른 설정 탭을 닫고 다시 연결하세요.','warn')}
+ }catch(e){if(d?.opened)await d.close().catch(()=>{});status(e.message==='different'?'다른 기기입니다. 처음 연결한 키보드를 선택하세요.':'연결 또는 버전 조회 실패. 다른 설정 탭을 닫고 다시 연결하세요.','warn')}
  finally{active(false)}
 }
 function verdict(old,now,goal){
@@ -184,11 +186,19 @@ async function transfer(d,bytes,wait){
  }
 }
 if(navigator.hid){
- navigator.hid.addEventListener('disconnect',e=>{if(e.device===dev)removed=true})
+ navigator.hid.addEventListener('disconnect',e=>{
+  if(e.device!==dev)return
+  removed=true
+  if(started)return
+  el('before').textContent='재연결 대기'
+  pair.textContent='다시 연결 및 확인'
+  status('분리 확인 · 같은 키보드를 다시 꽂고 다시 연결 및 확인을 누르세요.')
+  active(busy)
+ })
  navigator.hid.addEventListener('connect',e=>{if(started&&removed&&matches(e.device))returned=true})
 }else{file.disabled=true;status('데스크톱 Chrome 또는 Edge에서 열어 주세요.','warn')}
 flash.onclick=async()=>{
- if(busy||started||!before||!dev?.opened||removed){if(removed)status('연결이 끊겼습니다. 페이지를 다시 열어 주세요.','warn');return}
+ if(busy||started||!before||!dev?.opened||removed){if(removed)status('같은 키보드를 다시 연결하세요.','warn');return}
  if(!confirm((target?target.join(' · '):'미등록 파일 · 출처와 버전을 직접 확인하세요.')+'\n87S에 펌웨어를 설치할까요?'))return
  started=true;active(true);status('전송 시작 응답 대기 중…')
  try{
