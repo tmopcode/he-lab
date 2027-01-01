@@ -41,6 +41,24 @@ function validateUF2(bytes){
  }
  return true
 }
+async function readRelease87(bytes){
+  if(!validateUF2(bytes))throw Error('format')
+  const padding=bytes.subarray(288,508)
+  if(padding.some(x=>x)){
+   if(String.fromCharCode(...padding.subarray(0,8))!=='HELAB87S'||bytes[296]!==1||
+      bytes[300]<10||bytes[298]>15||bytes[299]>15||bytes.slice(301,304).some(Boolean)||
+      bytes.slice(336,508).some(Boolean))throw Error('metadata')
+   const wire=bytes.slice()
+   wire.fill(0,304,336)
+   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',wire))
+   if(!digest.every((x,i)=>bytes[i+304]===x))throw Error('metadata')
+   const goal=[bytes.slice(297,300).join('.'),'RC'+bytes[300]]
+   wire.fill(0,288,508)
+   return {goal,wire,embedded:true}
+  }
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
+  return {goal:releases[hash]||null,wire:bytes,embedded:false}
+}
 file.onchange=async()=>{
  if(busy||started||dev)return
  data=target=null;active(true);el('target').textContent='—'
@@ -48,13 +66,12 @@ file.onchange=async()=>{
   const f=file.files[0]
   if(!f||f.size>524288)throw Error()
   const bytes=new Uint8Array(await f.arrayBuffer())
-  if(!validateUF2(bytes))throw Error()
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
-  target=releases[hash]||null
-  data=bytes;bar.max=data.length
+  const result=await readRelease87(bytes)
+  target=result.goal
+  data=result.wire;bar.max=data.length
   el('target').textContent=target?target.join(' · '):'87S · 미등록 파일'
-  status(target?'파일 확인 완료. 키보드를 연결하세요.':'파일 형식만 확인했습니다. 미등록 파일은 설치 성공을 자동 판정할 수 없습니다.',target?'':'warn')
- }catch{status('87S용 UF2 블록 형식을 확인할 수 없습니다.','warn')}
+  status(result.embedded?'파일에서 버전을 읽었습니다. 신뢰하는 출처의 파일만 사용하세요.':target?'파일 확인 완료. 키보드를 연결하세요.':'파일 형식만 확인했습니다. 미등록 파일은 설치 성공을 자동 판정할 수 없습니다.',target?'':'warn')
+ }catch(e){status(e.message==='metadata'?'버전 정보 또는 파일 검증에 실패했습니다. 원본 파일을 확인하세요.':'87S용 UF2 블록 형식을 확인할 수 없습니다.','warn')}
  finally{active(false)}
 }
 async function exchange(d,b,n,ms,final=false,query=false){
