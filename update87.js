@@ -9,6 +9,16 @@ function release87(r){
   if(r[22]===0&&r[24]===0)return 'RC1';
   return '';
 }
+// A release is eligible only after its immutable download and digest are verified.
+const channel87=Object.freeze({
+  published:true,base:'1.1.6',rc:12,size:265216,
+  hash:'adf0c02cc3eac14e0cac475c649428c653b4160785ff9c125be4e51fb0224ccc',
+  url:'https://raw.githubusercontent.com/tmopcode/he-lab/d45479f087fd747788003edaec040323066196de/Transition-87S-v1.1.6-Turbo-RC12-UNVERIFIED.uf2'
+})
+function newer87(base,rc){
+  return base===channel87.base&&/^RC[1-9]\d*$/.test(rc)&&Number(rc.slice(2))<channel87.rc
+}
+
 function packet(data,pos,width=16){
  const b=new Uint8Array(32),v=new DataView(b.buffer)
  b[0]=209;b[1]=pos<0?16:17;v.setUint32(2,pos<0?data.length:pos)
@@ -24,6 +34,11 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let data,target,dev,before,started=false,busy=false,removed=false,last=false,returned=false
 function status(text,state=''){out.textContent=text;out.dataset.state=state}
 let rc11Image=false
+const online87=window.location?.hash==='#online'
+function eligible87(){
+ return !online87||!!(channel87.published&&data&&before&&newer87(before.base,before.rc)&&
+   target?.[0]===channel87.base&&target[1]==='RC'+channel87.rc)
+}
 function compact87(){
  return rc11Image&&before?.base==='1.1.6'&&before.rc==='RC9'&&target?.[1]==='RC11'
 }
@@ -32,9 +47,10 @@ function active(value){
  el('restartOnce').disabled=value||started||removed||!compact87()
  busy=value
  el('back').hidden=value
- file.disabled=value||started||!!dev
+ file.disabled=online87||value||started||!!dev
+ if(online87)el('onlineInfo').querySelector('a').hidden=value||started
  pair.disabled=value||started||!data||(!!dev&&!removed)
- flash.disabled=value||started||removed||!dev?.opened||!before
+ flash.disabled=value||started||removed||!dev?.opened||!before||!eligible87()
  retry.disabled=value
  el("probe").disabled=value||started
 }
@@ -67,7 +83,7 @@ async function readRelease87(bytes){
   return {goal:releases[hash]||null,wire:bytes,embedded:false}
 }
 file.onchange=async()=>{
- if(busy||started||dev)return
+ if(online87||busy||started||dev)return
  rc11Image=false;el('restartOnce').checked=false
  data=target=null;active(true);el('target').textContent='—'
  try{
@@ -147,7 +163,8 @@ pair.onclick=async()=>{
   if(before&&before.id!==current.id)throw Error('different')
   if(!d.opened)throw Error('closed')
   removed=false;returned=false;dev=d;before=current;el('before').textContent=current.label
-  status('설치할 버전을 확인하고 플래시를 누르세요.')
+  if(!eligible87())status('동일하거나 더 높은 버전이거나 호환성을 확인할 수 없습니다. 자동 설치를 중단했습니다.','warn')
+  else status('설치할 버전을 확인하고 플래시를 누르세요.')
  }catch(e){if(d?.opened)await d.close().catch(()=>{});status(e.message==='different'?'다른 기기입니다. 처음 연결한 키보드를 선택하세요.':'연결 또는 버전 조회 실패. 다른 설정 탭을 닫고 다시 연결하세요.','warn')}
  finally{active(false)}
 }
@@ -273,12 +290,17 @@ if(navigator.hid){
  navigator.hid.addEventListener('connect',e=>{if(started&&removed&&matches(e.device))returned=true})
 }else{file.disabled=true;el("probe").disabled=true;status('데스크톱 Chrome 또는 Edge에서 열어 주세요.','warn')}
 flash.onclick=async()=>{
+ if(!eligible87())return
  if(busy||started||!before||!dev?.opened||removed){if(removed)status('같은 키보드를 다시 연결하세요.','warn');return}
  const width=compact87()?25:16
  const allowRestart=width===25&&el('restartOnce').checked
- if(!confirm((target?target.join(' · '):'미등록 파일 · 출처와 버전을 직접 확인하세요.')+(allowRestart?'\n중간 무응답 시 임시 저장 영역을 지우고 한 번 처음부터 다시 전송합니다.':'')+'\n87S에 펌웨어를 설치할까요?'))return
+ if(!confirm((online87?'실물 미검증 시험판 · 설정 백업을 확인하세요.\n':'')+(target?target.join(' · '):'미등록 파일 · 출처와 버전을 직접 확인하세요.')+(allowRestart?'\n중간 무응답 시 임시 저장 영역을 지우고 한 번 처음부터 다시 전송합니다.':'')+'\n87S에 펌웨어를 설치할까요?'))return
  active(true)
  try{
+  if(online87){
+   const check=await identify(dev)
+   if(check.id!==before.id||check.label!==before.label)throw Error('기기 또는 버전이 바뀌었습니다.')
+  }
   await quiet87(dev)
   if(removed||!dev.opened)throw Error('USB 연결 끊김')
  }catch(e){
@@ -310,3 +332,30 @@ flash.onclick=async()=>{
   retry.hidden=!last
  }finally{active(false)}
 }
+async function download87(){
+ const c=channel87
+ file.hidden=true
+ document.querySelector('h1').textContent=document.title='온라인 업데이트'
+ el('onlineInfo').hidden=false
+ el('onlineLabel').textContent=c.base+' · RC'+c.rc+' 시험판'
+ active(true)
+ status('GitHub에서 시험판을 받아 검증하고 있습니다…')
+ try{
+  if(!c.published)throw Error()
+  const response=await fetch(c.url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
+  if(!response.ok)throw Error()
+  const bytes=new Uint8Array(await response.arrayBuffer())
+  if(bytes.length!==c.size)throw Error()
+  const sha=await crypto.subtle.digest('SHA-256',bytes)
+  if(Array.from(new Uint8Array(sha),x=>x.toString(16).padStart(2,'0')).join('')!==c.hash)throw Error()
+  const result=await readRelease87(bytes)
+  if(!result.embedded||result.goal[0]!==c.base||result.goal[1]!=='RC'+c.rc)throw Error()
+  target=result.goal;data=result.wire;bar.max=data.length
+  el('target').textContent=target.join(' · ')
+  status('SHA-256 · 기종 · 버전 확인 완료. 키보드를 연결하세요.','ok')
+ }catch{
+  data=target=null
+  status('다운로드 또는 파일 검증에 실패했습니다. 전송하지 않았습니다. 새로고침하거나 수동 파일 선택을 이용하세요.','warn')
+ }finally{active(false)}
+}
+if(online87)download87()

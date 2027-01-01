@@ -149,6 +149,16 @@ const hid87=(()=>{
   };
 })();
 
+// A release is eligible only after its immutable download and digest are verified.
+const channel87=Object.freeze({
+  published:true,base:'1.1.6',rc:12,size:265216,
+  hash:'adf0c02cc3eac14e0cac475c649428c653b4160785ff9c125be4e51fb0224ccc',
+  url:'https://raw.githubusercontent.com/tmopcode/he-lab/d45479f087fd747788003edaec040323066196de/Transition-87S-v1.1.6-Turbo-RC12-UNVERIFIED.uf2'
+})
+function newer87(base,rc){
+  return base===channel87.base&&/^RC[1-9]\d*$/.test(rc)&&Number(rc.slice(2))<channel87.rc
+}
+
 const history87=[
   [12,'자동 보정과 연속 입력','보정 시작 때 이미 눌린 키의 기준점이 낮아져 얕은 타건이 빠지는 현상을 줄였습니다.','보정 종료 후 눌림을 다시 판정해, 뗀 키가 남지 않도록 했습니다. 계속 누르고 있는 키는 유지합니다.','가상 시험에서 S·D가 각각 9회에서 10회로 회복됐습니다. AP·RT 14개 조건의 판정은 이전과 같았습니다. 실물 검증 전입니다.'],
   [11,'업데이트 응답 누락 개선','키 입력과 업데이트 응답이 겹칠 때 USB 전송 대기열에서 응답이 사라지는 경로를 수정했습니다.','모든 응답 시간 초과의 원인이 확인된 것은 아닙니다.'],
@@ -180,7 +190,10 @@ function FirmwareHistory87(){
         h('p',null,!live?'키보드를 연결하면 설치된 버전이 표시됩니다.':current?current[1]:
           rc==='RC2–RC8'?'이 구간은 기기 응답이 같아 개별 버전을 구분할 수 없습니다.':
           rc?'이 버전의 변경 내역은 아직 등록되지 않았습니다.':'RC 번호 미확인')),
-        live&&!saving&&h('a',{href:'./update87.html'},'수동 업데이트 ↗')),
+        live&&!saving&&h('div',{style:{display:'flex',flexWrap:'wrap',gap:10}},
+          typeof channel87!=='undefined'&&channel87.published&&newer87(base,rc)&&
+            h('a',{href:'./update87.html#online'},'RC'+channel87.rc+' 시험판 업데이트 ↗'),
+          h('a',{href:'./update87.html'},'수동 업데이트 ↗'))),
       h('h3',null,'업데이트 내역',h('small',null,'1.1.6 기반  ·  '+history87.length+'개 버전')),
       history87.map(([id,title,...lines],i)=>{
         const installed=current?.[0]===id;
