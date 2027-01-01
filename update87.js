@@ -74,14 +74,17 @@ file.onchange=async()=>{
  }catch(e){status(e.message==='metadata'?'버전 정보 또는 파일 검증에 실패했습니다. 원본 파일을 확인하세요.':'87S용 UF2 블록 형식을 확인할 수 없습니다.','warn')}
  finally{active(false)}
 }
-async function exchange(d,b,n,ms,final=false,query=false){
- let timer,listener,sent=false
+async function exchange(d,b,n,ms,final=false,query=false,channel=null){
+ let timer,listener,sent=false,wrong=0,size=0
  const ack=new Promise(resolve=>{
   listener=e=>{
    const r=new Uint8Array(e.data.buffer,e.data.byteOffset,e.data.byteLength)
    if(r.length===32&&(r[0]===255||b.subarray(0,n).every((x,i)=>x===r[i])))resolve(r)
+   else if(r.length!==32)size++
+   else wrong++
   }
-  d.addEventListener('inputreport',listener)
+  if(channel)channel.receive=listener
+  else d.addEventListener('inputreport',listener)
  })
  try{
   const send=async()=>{await d.sendReport(0,b);sent=true;return await ack}
@@ -90,8 +93,13 @@ async function exchange(d,b,n,ms,final=false,query=false){
   return r
  }catch(e){
   if(final&&e.message!=='장치 거부'&&(sent||removed))return null
+  if(channel)throw Error(e.message+' · 응답 불일치 '+wrong+'건 · 길이 오류 '+size+'건 · '+(removed?'USB 분리 감지':'USB 분리 미감지'))
   throw e
- }finally{clearTimeout(timer);d.removeEventListener('inputreport',listener)}
+ }finally{
+  clearTimeout(timer)
+  if(channel)channel.receive=null
+  else d.removeEventListener('inputreport',listener)
+ }
 }
 async function identify(d){
  if(!d.opened)await d.open()
@@ -172,13 +180,22 @@ retry.onclick=async()=>{
  finally{active(false)}
 }
 async function transfer(d,bytes,wait){
+ const channel={receive:null}
+ const input=e=>channel.receive?.(e)
+ d.addEventListener('inputreport',input)
+ try{
+  await wait(250)
+  await stream87(d,bytes,wait,channel)
+ }finally{d.removeEventListener('inputreport',input)}
+}
+async function stream87(d,bytes,wait,channel){
  for(let pos=-1;pos<bytes.length;pos=pos<0?0:pos+16){
-  if(pos>=0)await wait(pos%512===0?12:2)
+  if(pos>=0)await wait(pos%512===0?24:pos<8192?8:4)
   if(removed||!d.opened)throw Error('USB 연결 끊김')
   const final=pos===bytes.length-16
   if(final)status('마지막 패킷 전송 · 재부팅 대기 중…')
   let r
-  try{r=await exchange(d,packet(bytes,pos),pos<0?22:23,final?3000:15000,final)}
+  try{r=await exchange(d,packet(bytes,pos),pos<0?22:23,final?3000:15000,final,false,channel)}
   catch(e){throw Error((pos<0?'시작':pos+' B')+' · '+e.message)}
   if(pos<0&&r[31]===1)throw Error('파일 거부')
   if(final)last=true
@@ -206,6 +223,7 @@ flash.onclick=async()=>{
   await reconnect()
  }catch(e){
   status(e.message+' · 설치 미확인. 자동 재전송하지 않습니다.','warn')
+  if(!last&&dev.opened)await dev.close().catch(()=>{})
   retry.hidden=!last
  }finally{active(false)}
 }
