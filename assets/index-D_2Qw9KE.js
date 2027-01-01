@@ -150,13 +150,33 @@ const hid87=(()=>{
 })();
 
 // A release is eligible only after its immutable download and digest are verified.
-const channel87=Object.freeze({
+const fallback87=Object.freeze({
   published:true,base:'1.1.6',rc:12,size:265216,
   hash:'adf0c02cc3eac14e0cac475c649428c653b4160785ff9c125be4e51fb0224ccc',
   url:'https://raw.githubusercontent.com/tmopcode/he-lab/d45479f087fd747788003edaec040323066196de/Transition-87S-v1.1.6-Turbo-RC12-UNVERIFIED.uf2'
 })
-function newer87(base,rc){
-  return base===channel87.base&&/^RC[1-9]\d*$/.test(rc)&&Number(rc.slice(2))<channel87.rc
+function newer87(base,rc,release){
+  return base===release.base&&/^RC[1-9]\d*$/.test(rc)&&Number(rc.slice(2))<release.rc
+}
+function validNotes87(notes){
+  return Array.isArray(notes)&&notes.length>=2&&notes.length<=12&&
+    notes.every(s=>typeof s==='string'&&s.trim()&&[...s].length<=300&&!/[\p{C}\p{Zl}\p{Zp}]/u.test(s))
+}
+async function catalog87(){
+  const root='https://raw.githubusercontent.com/tmopcode/he-lab/'
+  const r=await fetch(root+'firmware/catalog87.json',{cache:'no-store',credentials:'omit',
+    redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)})
+  if(!r.ok)throw Error('catalog')
+  const rows=await r.json()
+  if(!Array.isArray(rows)||rows.length>243)throw Error('catalog')
+  let prev=256
+  const releases=rows.map(({rc,commit,hash,notes})=>{
+    if(!Number.isInteger(rc)||rc<13||rc>=prev||typeof commit!=='string'||typeof hash!=='string'||
+       !/^[0-9a-f]{40}$/.test(commit)||!/^[0-9a-f]{64}$/.test(hash)||!validNotes87(notes))throw Error('catalog')
+    prev=rc
+    return {...fallback87,rc,hash,notes,url:root+commit+'/Transition-87S-v1.1.6-Turbo-RC'+rc+'-UNVERIFIED.uf2'}
+  })
+  return {latest:releases[0]||fallback87,rows:releases.map(r=>[r.rc,...r.notes])}
 }
 
 const history87=[
@@ -182,8 +202,15 @@ function FirmwareHistory87(){
   const h=reactExports.createElement,api=useAppSelector(getHIDAPI),device=useAppSelector(getDevice),
     base=useAppSelector(getSelectedDeviceFirmwareVersion),saving=useAppSelector(getSavingState$1)==='saving';
   const live=device&&!device.isMock&&device.vpId===0x534b875c&&api&&api.id===device.id;
+  const [feed,setFeed]=reactExports.useState(null);
+  reactExports.useEffect(()=>{
+    let active=true;
+    catalog87().then(value=>{if(active)setFeed(value)},()=>{if(active)setFeed(false)});
+    return ()=>{active=false};
+  },[]);
+  const latest=feed?.latest, rows=[...(feed?.rows||[]),...history87];
   function panel(rc){
-    const current=history87.find(([id])=>rc==='RC'+id);
+    const current=rows.find(([id])=>rc==='RC'+id);
     return h('section',{className:'fw87'},
       h('header',null,h('div',null,h('small',null,'Transition 87S  /  현재 버전'),
         h('h2',null,live?[base,rc].filter(Boolean).join(' · ')||'버전 미확인':'데모 모드'),
@@ -191,11 +218,11 @@ function FirmwareHistory87(){
           rc==='RC2–RC8'?'이 구간은 기기 응답이 같아 개별 버전을 구분할 수 없습니다.':
           rc?'이 버전의 변경 내역은 아직 등록되지 않았습니다.':'RC 번호 미확인')),
         live&&!saving&&h('div',{style:{display:'flex',flexWrap:'wrap',gap:10}},
-          typeof channel87!=='undefined'&&channel87.published&&newer87(base,rc)&&
-            h('a',{href:'./update87.html#online'},'RC'+channel87.rc+' 시험판 업데이트 ↗'),
+          latest&&newer87(base,rc,latest)&&
+            h('a',{href:'./update87.html#online-'+latest.hash},'RC'+latest.rc+' 시험판 업데이트 ↗'),
           h('a',{href:'./update87.html'},'수동 업데이트 ↗'))),
-      h('h3',null,'업데이트 내역',h('small',null,'1.1.6 기반  ·  '+history87.length+'개 버전')),
-      history87.map(([id,title,...lines],i)=>{
+      h('h3',null,'업데이트 내역',h('small',null,feed===false?'온라인 조회 실패 · 기본 기록만 표시':!feed?'새 버전 확인 중…':'1.1.6 기반  ·  '+rows.length+'개 버전')),
+      rows.map(([id,title,...lines],i)=>{
         const installed=current?.[0]===id;
         return h('details',{key:id,open:i===0||installed,className:installed?'installed':''},
           h('summary',null,h('b',null,'RC'+id),h('span',null,title),installed&&h('em',null,'현재 설치'),i===0&&h('em',null,'최신 기록')),

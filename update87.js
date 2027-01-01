@@ -10,13 +10,33 @@ function release87(r){
   return '';
 }
 // A release is eligible only after its immutable download and digest are verified.
-const channel87=Object.freeze({
+const fallback87=Object.freeze({
   published:true,base:'1.1.6',rc:12,size:265216,
   hash:'adf0c02cc3eac14e0cac475c649428c653b4160785ff9c125be4e51fb0224ccc',
   url:'https://raw.githubusercontent.com/tmopcode/he-lab/d45479f087fd747788003edaec040323066196de/Transition-87S-v1.1.6-Turbo-RC12-UNVERIFIED.uf2'
 })
-function newer87(base,rc){
-  return base===channel87.base&&/^RC[1-9]\d*$/.test(rc)&&Number(rc.slice(2))<channel87.rc
+function newer87(base,rc,release){
+  return base===release.base&&/^RC[1-9]\d*$/.test(rc)&&Number(rc.slice(2))<release.rc
+}
+function validNotes87(notes){
+  return Array.isArray(notes)&&notes.length>=2&&notes.length<=12&&
+    notes.every(s=>typeof s==='string'&&s.trim()&&[...s].length<=300&&!/[\p{C}\p{Zl}\p{Zp}]/u.test(s))
+}
+async function catalog87(){
+  const root='https://raw.githubusercontent.com/tmopcode/he-lab/'
+  const r=await fetch(root+'firmware/catalog87.json',{cache:'no-store',credentials:'omit',
+    redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)})
+  if(!r.ok)throw Error('catalog')
+  const rows=await r.json()
+  if(!Array.isArray(rows)||rows.length>243)throw Error('catalog')
+  let prev=256
+  const releases=rows.map(({rc,commit,hash,notes})=>{
+    if(!Number.isInteger(rc)||rc<13||rc>=prev||typeof commit!=='string'||typeof hash!=='string'||
+       !/^[0-9a-f]{40}$/.test(commit)||!/^[0-9a-f]{64}$/.test(hash)||!validNotes87(notes))throw Error('catalog')
+    prev=rc
+    return {...fallback87,rc,hash,notes,url:root+commit+'/Transition-87S-v1.1.6-Turbo-RC'+rc+'-UNVERIFIED.uf2'}
+  })
+  return {latest:releases[0]||fallback87,rows:releases.map(r=>[r.rc,...r.notes])}
 }
 
 function packet(data,pos,width=16){
@@ -34,9 +54,11 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let data,target,dev,before,started=false,busy=false,removed=false,last=false,returned=false
 function status(text,state=''){out.textContent=text;out.dataset.state=state}
 let rc11Image=false
-const online87=window.location?.hash==='#online'
+const onlineHash87=window.location?.hash||''
+const online87=onlineHash87.startsWith('#online')
+let channel87
 function eligible87(){
- return !online87||!!(channel87.published&&data&&before&&newer87(before.base,before.rc)&&
+ return !online87||!!(channel87?.published&&data&&before&&newer87(before.base,before.rc,channel87)&&
    target?.[0]===channel87.base&&target[1]==='RC'+channel87.rc)
 }
 function compact87(){
@@ -68,16 +90,30 @@ async function readRelease87(bytes){
   if(!validateUF2(bytes))throw Error('format')
   const padding=bytes.subarray(288,508)
   if(padding.some(x=>x)){
-   if(String.fromCharCode(...padding.subarray(0,8))!=='HELAB87S'||bytes[296]!==1||
-      bytes[300]<10||bytes[298]>15||bytes[299]>15||bytes.slice(301,304).some(Boolean)||
-      bytes.slice(336,508).some(Boolean))throw Error('metadata')
+   const v2=bytes[296]===2
+   if(String.fromCharCode(...padding.subarray(0,8))!=='HELAB87S'||!v2&&bytes[296]!==1||
+      bytes[300]<10||bytes[298]>15||bytes[299]>15||
+      !v2&&(bytes.slice(301,304).some(Boolean)||bytes.slice(336,508).some(Boolean)))throw Error('metadata')
    const wire=bytes.slice()
    wire.fill(0,304,336)
    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',wire))
    if(!digest.every((x,i)=>bytes[i+304]===x))throw Error('metadata')
    const goal=[bytes.slice(297,300).join('.'),'RC'+bytes[300]]
-   wire.fill(0,288,508)
-   return {goal,wire,embedded:true}
+   let notes
+   if(v2){
+    if(bytes.length!==265216||bytes[300]<13||goal[0]!=='1.1.6'||bytes[303])throw Error('metadata')
+    const meta=new Uint8Array(1760),size=bytes[301]+256*bytes[302]
+    for(let i=0;i<wire.length;i+=512){
+      const part=wire.subarray(i+288,i+508)
+      if(i<4096)meta.set(part,i/512*220)
+      else if(part.some(Boolean))throw Error('metadata')
+      part.fill(0)
+    }
+    if(size>1712||meta.subarray(48+size).some(Boolean))throw Error('metadata')
+    notes=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(meta.subarray(48,48+size)))
+    if(!validNotes87(notes))throw Error('metadata')
+   }else wire.fill(0,288,508)
+   return {goal,wire,embedded:true,notes}
   }
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
   return {goal:releases[hash]||null,wire:bytes,embedded:false}
@@ -333,15 +369,16 @@ flash.onclick=async()=>{
  }finally{active(false)}
 }
 async function download87(){
- const c=channel87
  file.hidden=true
  document.querySelector('h1').textContent=document.title='온라인 업데이트'
  el('onlineInfo').hidden=false
- el('onlineLabel').textContent=c.base+' · RC'+c.rc+' 시험판'
+ el('onlineLabel').textContent='최신 시험판 확인 중…'
  active(true)
  status('GitHub에서 시험판을 받아 검증하고 있습니다…')
  try{
-  if(!c.published)throw Error()
+  const {latest:c}=await catalog87()
+  if(onlineHash87!=='#online'&&onlineHash87!=='#online-'+c.hash)throw Error('changed')
+  el('onlineLabel').textContent=c.base+' · RC'+c.rc+' 시험판'
   const response=await fetch(c.url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
   if(!response.ok)throw Error()
   const bytes=new Uint8Array(await response.arrayBuffer())
@@ -350,12 +387,14 @@ async function download87(){
   if(Array.from(new Uint8Array(sha),x=>x.toString(16).padStart(2,'0')).join('')!==c.hash)throw Error()
   const result=await readRelease87(bytes)
   if(!result.embedded||result.goal[0]!==c.base||result.goal[1]!=='RC'+c.rc)throw Error()
-  target=result.goal;data=result.wire;bar.max=data.length
+  if(JSON.stringify(result.notes)!==JSON.stringify(c.notes))throw Error()
+  channel87=c;target=result.goal;data=result.wire;bar.max=data.length
   el('target').textContent=target.join(' · ')
   status('SHA-256 · 기종 · 버전 확인 완료. 키보드를 연결하세요.','ok')
- }catch{
+ }catch(e){
   data=target=null
-  status('다운로드 또는 파일 검증에 실패했습니다. 전송하지 않았습니다. 새로고침하거나 수동 파일 선택을 이용하세요.','warn')
+  el('onlineLabel').textContent='업데이트 준비 중단'
+  status(e.message==='changed'?'배포 버전이 변경되었습니다. 펌웨어 탭에서 다시 확인하세요.':'다운로드 또는 파일 검증에 실패했습니다. 전송하지 않았습니다. 새로고침하거나 수동 파일 선택을 이용하세요.','warn')
  }finally{active(false)}
 }
 if(online87)download87()
