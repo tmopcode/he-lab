@@ -12,10 +12,12 @@ button:disabled,input:disabled{opacity:.48;cursor:default}input{max-width:100%;m
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:8px;margin:22px 0}dl div{padding:14px;background:#202731;border-radius:9px}dt{font-size:13px;color:#afbfcb}dd{margin:4px 0 0;font-weight:bold}
 progress{width:100%;accent-color:#fac9c1;height:12px}output{display:block;margin:8px 0 20px;overflow-wrap:anywhere;color:#d8e1eb}output[data-state=ok]{color:#80e5bd}output[data-state=warn]{color:#ffc799}footer{border-top:1px solid #303b47;padding-top:18px}
 </style></head><body><main><header><b>HE LAB　/　Transition 87S</b><a id="back" href="./#/">설정으로 돌아가기</a></header>
-<section><h1>수동 업데이트</h1><p>설정을 백업하고 다른 키보드 설정 탭을 닫아 주세요. 이전에 전송이 멈췄다면 새 업데이트를 시작하기 전에 USB를 뺐다가 다시 꽂고 키보드를 연결하세요. 플래시를 누른 뒤에는 전송과 재부팅이 끝날 때까지 이 탭과 USB 연결을 유지하세요.</p>
+<section><h1>수동 업데이트</h1><p>설정을 백업하고 다른 키보드 설정 탭을 닫아 주세요. 검사와 전송 중에는 키를 누르지 마세요. 매크로를 중지하고 손을 떼세요. 전송과 재부팅이 끝날 때까지 이 탭과 USB 연결을 유지하세요.</p>
+<div class="row"><button id="probe">통신 검사만 실행</button><small>파일 없이 키 입력 상태와 응답을 확인합니다. 펌웨어를 쓰지 않습니다.</small></div>
+<hr style="margin:20px 0;border:0;border-top:1px solid #303b47">
 <div class="row"><input id="file" type="file" accept=".uf2" aria-label="87S 펌웨어 선택"><button id="connect" disabled>키보드 연결</button></div>
 <dl><div><dt>현재 버전</dt><dd id="before">—</dd></div><div><dt>설치할 버전</dt><dd id="target">—</dd></div><div><dt>재연결 후 버전</dt><dd id="after">—</dd></div></dl>
 <progress aria-label="전송 진행률" id="progress" value="0" max="265216"></progress>
-<output id="status" aria-live="polite">87S용 UF2 파일을 선택하세요.</output>
+<output id="status" aria-live="polite">통신 검사 또는 87S용 UF2 파일 선택</output>
 <footer><small>전송 후 같은 키보드의 버전을 확인합니다.</small><button hidden id="retry">재연결 후 버전만 확인</button><button id="flash" disabled>플래시</button></footer></section></main>
-<script type="module" src="./update87.js?v=879b4f2aa912"></script></body></html>
+<script type="module" src="./update87.js?v=df26379c47ec"></script></body></html>

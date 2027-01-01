@@ -30,6 +30,7 @@ function active(value){
  pair.disabled=value||started||!data||(!!dev&&!removed)
  flash.disabled=value||started||removed||!dev?.opened||!before
  retry.disabled=value
+ el("probe").disabled=value||started
 }
 window.addEventListener('beforeunload',e=>{if(busy&&started){e.preventDefault();e.returnValue=''}})
 function validateUF2(bytes){
@@ -179,12 +180,47 @@ retry.onclick=async()=>{
  }catch{status('동일 기기의 재연결을 확인하지 못했습니다. 재전송 없이 버전만 다시 확인할 수 있습니다.','warn')}
  finally{active(false)}
 }
+// 02 03 00 reads all seven matrix rows. Do not retain key identities.
+async function quiet87(d){
+ const b=new Uint8Array(32)
+ b.set([2,3,0])
+ const total=192
+ let slowest=0
+ status('전송 전 통신 검사 · 키에서 손을 떼세요.')
+ await sleep(450)
+ for(let i=0;i<total;i++){
+  if(!d.opened||d===dev&&removed)throw Error('USB 연결 끊김')
+  const start=Date.now()
+  let r
+  try{r=await exchange(d,b,3,1600)}
+  catch(e){throw Error('통신 검사 '+(i+1)+'/'+total+' · '+e.message)}
+  if(r.subarray(3,17).some(Boolean))throw Error('키 눌림 감지 · 매크로를 멈추고 모든 키를 떼세요.')
+  slowest=Math.max(slowest,Date.now()-start)
+  if(i%32===31)status('통신 검사 '+(i+1)+' / '+total)
+  if(i+1<total)await sleep(8)
+ }
+ return '192회 응답 확인 · 최장 '+slowest+' ms'
+}
+el('probe').onclick=async()=>{
+ if(started||busy)return
+ active(true)
+ let d
+ try{
+  d=dev?.opened&&!removed?dev:await choose()
+  if(!d.opened)await d.open()
+  const result=await quiet87(d)
+  status(result+' · 검사 중 키 눌림 없음. 설치 성공을 보장하지 않습니다.','ok')
+ }catch(e){status(e.message+' · 검사 중단. 펌웨어를 쓰지 않았습니다.','warn')}
+ finally{
+  if(d&&d!==dev&&d.opened)await d.close().catch(()=>{})
+  active(false)
+ }
+}
 async function transfer(d,bytes,wait){
  const channel={receive:null}
  const input=e=>channel.receive?.(e)
  d.addEventListener('inputreport',input)
  try{
-  await wait(250)
   await stream87(d,bytes,wait,channel)
  }finally{d.removeEventListener('inputreport',input)}
 }
@@ -199,7 +235,7 @@ async function stream87(d,bytes,wait,channel){
   catch(e){throw Error((pos<0?'시작':pos+' B')+' · '+e.message)}
   if(pos<0&&r[31]===1)throw Error('파일 거부')
   if(final)last=true
-  if(pos>=0&&r){bar.value=pos+16;if(pos%512===0)status(bar.value.toLocaleString()+' / '+bytes.length.toLocaleString()+' B 응답 확인')}
+  if(pos>=0&&r){bar.value=pos+16;if(pos%512===0)status(bar.value.toLocaleString()+' / '+bytes.length.toLocaleString()+' B 응답 확인 · 키를 누르지 마세요.')}
  }
 }
 if(navigator.hid){
@@ -213,11 +249,20 @@ if(navigator.hid){
   active(busy)
  })
  navigator.hid.addEventListener('connect',e=>{if(started&&removed&&matches(e.device))returned=true})
-}else{file.disabled=true;status('데스크톱 Chrome 또는 Edge에서 열어 주세요.','warn')}
+}else{file.disabled=true;el("probe").disabled=true;status('데스크톱 Chrome 또는 Edge에서 열어 주세요.','warn')}
 flash.onclick=async()=>{
  if(busy||started||!before||!dev?.opened||removed){if(removed)status('같은 키보드를 다시 연결하세요.','warn');return}
  if(!confirm((target?target.join(' · '):'미등록 파일 · 출처와 버전을 직접 확인하세요.')+'\n87S에 펌웨어를 설치할까요?'))return
- started=true;active(true);status('전송 시작 응답 대기 중…')
+ active(true)
+ try{
+  await quiet87(dev)
+  if(removed||!dev.opened)throw Error('USB 연결 끊김')
+ }catch(e){
+  status(e.message+' · 전송 시작 전 중단. 펌웨어를 쓰지 않았습니다.','warn')
+  active(false)
+  return
+ }
+ started=true;status('전송 시작 응답 대기 중…')
  try{
   await transfer(dev,data,sleep)
   await reconnect()
