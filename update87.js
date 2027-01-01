@@ -1,0 +1,184 @@
+const releases={"8a20a9b22611c9ba9570f5b2a63a110d3ea6cbfd07ae89900d55c9d309381cd5": ["1.1.6", "\uc21c\uc815"], "feb626a4d372fc610a6e84e99184f54640af8bcaa2f3c130265f845c755624ca": ["1.1.6", "RC1"], "209a78c3276dfc0ec5a2731fa41045fc33e3c9c2a338905235cfac132183b6e5": ["1.1.6", "RC2"], "7797cea8c9a530fd2d334980e85223b79b5e5cb860c6e87a81dffeee745091a4": ["1.1.6", "RC3"], "44734d834c8ce93df0ca6f174b054500903bb00bd217d1a4a5bcc7db7a111d5f": ["1.1.6", "RC4"], "520a33df76b7b95c4feb013e7ed5a9b6690a9d80b0102a977c4d7dbd48fd7c19": ["1.1.6", "RC5"], "4d13cfc54b10e186425a156af6bc6c494ef37014dcb74a8dd0337487a8d19ee9": ["1.1.6", "RC6"], "c2e3d1383105f4164555486f4bc73e5e26481c6f92656c580337b07aa84a2ce7": ["1.1.6", "RC7"], "754d2dd9497e97684221b57c6a054c300c90c67111bdfbcac2739dba90a5dcf4": ["1.1.6", "RC8"], "ed368ddfd26873fa355d2d7028547c23e2b2f90fa8ae2224bfdeb3c510bb8580": ["1.1.6", "RC9"]};
+function release87(r){
+  if(!r||r.length!==32||![210,84,75,1,0,0,0,0,0,0,0].every((v,i)=>v===r[i])||
+     ![84,56,55,75,16].every((v,i)=>r[12+i]===v))return '';
+  if(r[25]>=10&&r[25]<=255&&Number.isInteger(r[25]))return 'RC'+r[25];
+  if(r[25]!==0)return '';
+  if(r[22]===1&&r[24]===1)return 'RC9';
+  if(r[22]===1&&r[24]===0)return 'RC2–RC8';
+  if(r[22]===0&&r[24]===0)return 'RC1';
+  return '';
+}
+function packet(data,pos){
+ const b=new Uint8Array(32),v=new DataView(b.buffer)
+ b[0]=209;b[1]=pos<0?16:17;v.setUint32(2,pos<0?data.length:pos)
+ if(pos<0){b.set(data.slice(12,20),6);b.set(data.slice(24,32),14)}
+ else{b[6]=16;b.set(data.subarray(pos,pos+16),7)}
+ return b
+}
+const el=id=>document.getElementById(id)
+const file=el('file'),pair=el('connect'),flash=el('flash'),retry=el('retry'),bar=el('progress'),out=el('status')
+const filter={vendorId:0x534b,productId:0x875c,usagePage:65376,usage:97}
+const matches=d=>d.vendorId===filter.vendorId&&d.productId===filter.productId&&d.collections.some(c=>c.usagePage===65376&&c.usage===97)
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+let data,target,dev,before,started=false,busy=false,removed=false,last=false,returned=false
+function status(text,state=''){out.textContent=text;out.dataset.state=state}
+function active(value){
+ busy=value
+ el('back').hidden=value
+ file.disabled=value||started||!!dev
+ pair.disabled=value||started||!data||!!dev
+ flash.disabled=value||started||!dev||!before
+ retry.disabled=value
+}
+window.addEventListener('beforeunload',e=>{if(busy&&started){e.preventDefault();e.returnValue=''}})
+function validateUF2(bytes){
+ if(!bytes.length||bytes.length%512||bytes.length>512*1024)return false
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length)
+ for(let i=0;i<bytes.length;i+=512){
+  const u=k=>v.getUint32(i+k,true)
+  if(u(0)!==0x0a324655||u(4)!==0x9e5d5157||u(8)!==8192||u(12)!==0x08010000+i/2||u(16)!==256||u(20)!==i/512||u(24)!==bytes.length/512||u(28)!==0x534b875c||u(508)!==0x0ab16f30)return false
+ }
+ return true
+}
+file.onchange=async()=>{
+ if(busy||started||dev)return
+ data=target=null;active(true);el('target').textContent='—'
+ try{
+  const f=file.files[0]
+  if(!f||f.size>524288)throw Error()
+  const bytes=new Uint8Array(await f.arrayBuffer())
+  if(!validateUF2(bytes))throw Error()
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('')
+  target=releases[hash]||null
+  data=bytes;bar.max=data.length
+  el('target').textContent=target?target.join(' · '):'87S · 미등록 파일'
+  status(target?'파일 확인 완료. 키보드를 연결하세요.':'파일 형식만 확인했습니다. 미등록 파일은 설치 성공을 자동 판정할 수 없습니다.',target?'':'warn')
+ }catch{status('87S용 UF2 블록 형식을 확인할 수 없습니다.','warn')}
+ finally{active(false)}
+}
+async function exchange(d,b,n,ms,final=false,query=false){
+ let timer,listener,sent=false
+ const ack=new Promise(resolve=>{
+  listener=e=>{
+   const r=new Uint8Array(e.data.buffer,e.data.byteOffset,e.data.byteLength)
+   if(r.length===32&&(r[0]===255||b.subarray(0,n).every((x,i)=>x===r[i])))resolve(r)
+  }
+  d.addEventListener('inputreport',listener)
+ })
+ try{
+  const send=async()=>{await d.sendReport(0,b);sent=true;return await ack}
+  const r=await Promise.race([send(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(sent?'응답 시간 초과':'USB 전송 지연')),ms)})])
+  if(r[0]===255&&!(query&&b[0]===210))throw Error('장치 거부')
+  return r
+ }catch(e){
+  if(final&&e.message!=='장치 거부'&&(sent||removed))return null
+  throw e
+ }finally{clearTimeout(timer);d.removeEventListener('inputreport',listener)}
+}
+async function identify(d){
+ if(!d.opened)await d.open()
+ async function get(...q){
+  const b=new Uint8Array(32);b.set(q)
+  return exchange(d,b,q.length,1600,false,true)
+ }
+ const id=(await get(8,16,6)).slice(3,11)
+ if(id.every(x=>x===0)||id.every(x=>x===255))throw Error('식별값 없음')
+ const v=await get(2,4)
+ const base=[v[4],v[5]>>4,v[5]&15].join('.')
+ const r=await get(210,84,75,1,0,0)
+ const rc=r[0]===255?'순정':release87(r)
+ if(!rc||base==='0.0.0')throw Error('버전 응답 확인 실패')
+ return {id:id.join(','),base,rc,label:base+' · '+rc}
+}
+async function choose(){
+ const devices=await navigator.hid.requestDevice({filters:[filter]})
+ if(devices.length!==1||!matches(devices[0]))throw Error('87S를 선택하세요.')
+ return devices[0]
+}
+pair.onclick=async()=>{
+ if(busy||started||!data)return
+ active(true)
+ let d
+ try{
+  d=await choose()
+  const current=await identify(d)
+  dev=d;before=current;el('before').textContent=current.label
+  status('설치할 버전을 확인하고 플래시를 누르세요.')
+ }catch{if(d?.opened)await d.close().catch(()=>{});status('연결 또는 버전 조회 실패. 다른 설정 탭을 닫고 다시 연결하세요.','warn')}
+ finally{active(false)}
+}
+function verdict(old,now,goal){
+ if(old.id!==now.id)return ['warn','다른 기기입니다. 처음 연결한 키보드를 선택하세요.']
+ if(!goal)return ['warn','재연결 확인 · 미등록 파일이라 설치 여부를 판정할 수 없습니다.']
+ if(now.rc==='RC2–RC8')return ['warn','재연결 확인 · 구버전은 개별 RC 번호를 확인할 수 없습니다.']
+ if(now.base!==goal[0]||now.rc!==goal[1])return ['warn','버전 불일치 · 설치할 버전과 다릅니다.']
+ if(old.label===now.label)return ['same','동일 버전 확인 · 재설치 여부는 확인할 수 없습니다.']
+ return ['ok','업데이트 성공 · '+now.label]
+}
+async function check(d){
+ if(!matches(d))return false
+ try{
+  const now=await identify(d)
+  if(now.id!==before.id)return false
+  el('after').textContent=now.label
+  const [state,text]=verdict(before,now,target)
+  status(text,state);retry.hidden=state!=='warn'
+  if(state==='ok'||state==='same')bar.value=data.length
+  return true
+ }finally{if(d.opened)await d.close().catch(()=>{})}
+}
+async function reconnect(){
+ status('마지막 패킷 전송 · 키보드 재연결과 버전 확인 중…')
+ const end=Date.now()+30000
+ while(Date.now()<end){
+  await sleep(500)
+  const devices=(await navigator.hid.getDevices()).filter(matches)
+  if(!devices.includes(dev))removed=true
+  if(!removed&&!returned)continue
+  for(const d of devices){
+   if(await check(d).catch(()=>false))return
+  }
+ }
+ throw Error('자동 재연결을 확인하지 못했습니다.')
+}
+retry.onclick=async()=>{
+ if(busy||!last)return
+ active(true)
+ try{
+  const d=await choose()
+  if(!removed&&!returned&&d===dev)throw Error('재연결 미확인')
+  if(!await check(d))throw Error('기기 불일치')
+ }catch{status('동일 기기의 재연결을 확인하지 못했습니다. 재전송 없이 버전만 다시 확인할 수 있습니다.','warn')}
+ finally{active(false)}
+}
+async function transfer(d,bytes,wait){
+ for(let pos=-1;pos<bytes.length;pos=pos<0?0:pos+16){
+  if(pos>=0)await wait(pos%512===0?12:2)
+  if(removed||!d.opened)throw Error('USB 연결 끊김')
+  const final=pos===bytes.length-16
+  if(final)status('마지막 패킷 전송 · 재부팅 대기 중…')
+  let r
+  try{r=await exchange(d,packet(bytes,pos),pos<0?22:23,final?3000:15000,final)}
+  catch(e){throw Error((pos<0?'시작':pos+' B')+' · '+e.message)}
+  if(pos<0&&r[31]===1)throw Error('파일 거부')
+  if(final)last=true
+  if(pos>=0&&r){bar.value=pos+16;if(pos%512===0)status(bar.value.toLocaleString()+' / '+bytes.length.toLocaleString()+' B 응답 확인')}
+ }
+}
+if(navigator.hid){
+ navigator.hid.addEventListener('disconnect',e=>{if(e.device===dev)removed=true})
+ navigator.hid.addEventListener('connect',e=>{if(started&&removed&&matches(e.device))returned=true})
+}else{file.disabled=true;status('데스크톱 Chrome 또는 Edge에서 열어 주세요.','warn')}
+flash.onclick=async()=>{
+ if(busy||started||!before||!dev?.opened||removed){if(removed)status('연결이 끊겼습니다. 페이지를 다시 열어 주세요.','warn');return}
+ if(!confirm((target?target.join(' · '):'미등록 파일 · 출처와 버전을 직접 확인하세요.')+'\n87S에 펌웨어를 설치할까요?'))return
+ started=true;active(true);status('전송 시작 응답 대기 중…')
+ try{
+  await transfer(dev,data,sleep)
+  await reconnect()
+ }catch(e){
+  status(e.message+' · 설치 미확인. 자동 재전송하지 않습니다.','warn')
+  retry.hidden=!last
+ }finally{active(false)}
+}
