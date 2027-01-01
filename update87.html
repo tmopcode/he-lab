@@ -17,7 +17,12 @@ progress{width:100%;accent-color:#fac9c1;height:12px}output{display:block;margin
 <hr style="margin:20px 0;border:0;border-top:1px solid #303b47">
 <div class="row"><input id="file" type="file" accept=".uf2" aria-label="87S 펌웨어 선택"><button id="connect" disabled>키보드 연결</button></div>
 <dl><div><dt>현재 버전</dt><dd id="before">—</dd></div><div><dt>설치할 버전</dt><dd id="target">—</dd></div><div><dt>재연결 후 버전</dt><dd id="after">—</dd></div></dl>
+<div hidden id="rc9plan" style="background:#202731;padding:14px;border-radius:9px;margin-bottom:18px">
+<b>RC9 → RC11 · 시험 전송</b>
+<p style="margin:6px 0 10px">전송 횟수를 약 34% 줄입니다. 실물 검증 전입니다.</p>
+<label><input type="checkbox" id="restartOnce" autocomplete="off"> 중간 응답이 없으면 처음부터 한 번 다시 전송</label><br>
+<small>같은 기기와 키 입력 상태를 재확인한 뒤 임시 저장 영역을 다시 지웁니다. USB 분리, 응답 오류, 마지막 패킷에는 적용하지 않습니다.</small></div>
 <progress aria-label="전송 진행률" id="progress" value="0" max="265216"></progress>
 <output id="status" aria-live="polite">통신 검사 또는 87S용 UF2 파일 선택</output>
 <footer><small>전송 후 같은 키보드의 버전을 확인합니다.</small><button hidden id="retry">재연결 후 버전만 확인</button><button id="flash" disabled>플래시</button></footer></section></main>
-<script type="module" src="./update87.js?v=df26379c47ec"></script></body></html>
+<script type="module" src="./update87.js?v=16ebe397fc3c"></script></body></html>

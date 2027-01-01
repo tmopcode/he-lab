@@ -9,11 +9,11 @@ function release87(r){
   if(r[22]===0&&r[24]===0)return 'RC1';
   return '';
 }
-function packet(data,pos){
+function packet(data,pos,width=16){
  const b=new Uint8Array(32),v=new DataView(b.buffer)
  b[0]=209;b[1]=pos<0?16:17;v.setUint32(2,pos<0?data.length:pos)
  if(pos<0){b.set(data.slice(12,20),6);b.set(data.slice(24,32),14)}
- else{b[6]=16;b.set(data.subarray(pos,pos+16),7)}
+ else{b[6]=Math.min(width,512-pos%512,data.length-pos);b.set(data.subarray(pos,pos+b[6]),7)}
  return b
 }
 const el=id=>document.getElementById(id)
@@ -23,7 +23,13 @@ const matches=d=>d.vendorId===filter.vendorId&&d.productId===filter.productId&&d
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let data,target,dev,before,started=false,busy=false,removed=false,last=false,returned=false
 function status(text,state=''){out.textContent=text;out.dataset.state=state}
+let rc11Image=false
+function compact87(){
+ return rc11Image&&before?.base==='1.1.6'&&before.rc==='RC9'&&target?.[1]==='RC11'
+}
 function active(value){
+ el('rc9plan').hidden=!compact87()||removed
+ el('restartOnce').disabled=value||started||removed||!compact87()
  busy=value
  el('back').hidden=value
  file.disabled=value||started||!!dev
@@ -62,12 +68,17 @@ async function readRelease87(bytes){
 }
 file.onchange=async()=>{
  if(busy||started||dev)return
+ rc11Image=false;el('restartOnce').checked=false
  data=target=null;active(true);el('target').textContent='—'
  try{
   const f=file.files[0]
   if(!f||f.size>524288)throw Error()
   const bytes=new Uint8Array(await f.arrayBuffer())
   const result=await readRelease87(bytes)
+  if(result.goal?.[1]==='RC11'){
+   const sum=await crypto.subtle.digest('SHA-256',bytes)
+   rc11Image=Array.from(new Uint8Array(sum),x=>x.toString(16).padStart(2,'0')).join('')==='2db340b1d1f80a08c6efb7caadb1d8257e152498c86dc9cbbfddcc8c1e729d9f'
+  }
   target=result.goal
   data=result.wire;bar.max=data.length
   el('target').textContent=target?target.join(' · '):'87S · 미등록 파일'
@@ -76,7 +87,7 @@ file.onchange=async()=>{
  finally{active(false)}
 }
 async function exchange(d,b,n,ms,final=false,query=false,channel=null){
- let timer,listener,sent=false,wrong=0,size=0
+ let timer,listener,sent=false,wrong=0,size=0,expired=false
  const ack=new Promise(resolve=>{
   listener=e=>{
    const r=new Uint8Array(e.data.buffer,e.data.byteOffset,e.data.byteLength)
@@ -89,12 +100,16 @@ async function exchange(d,b,n,ms,final=false,query=false,channel=null){
  })
  try{
   const send=async()=>{await d.sendReport(0,b);sent=true;return await ack}
-  const r=await Promise.race([send(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(sent?'응답 시간 초과':'USB 전송 지연')),ms)})])
+  const r=await Promise.race([send(),new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error(sent?'응답 시간 초과':'USB 전송 지연'))},ms)})])
   if(r[0]===255&&!(query&&b[0]===210))throw Error('장치 거부')
   return r
  }catch(e){
   if(final&&e.message!=='장치 거부'&&(sent||removed))return null
-  if(channel)throw Error(e.message+' · 응답 불일치 '+wrong+'건 · 길이 오류 '+size+'건 · '+(removed?'USB 분리 감지':'USB 분리 미감지'))
+  if(channel){
+   const failure=Error(e.message+' · 응답 불일치 '+wrong+'건 · 길이 오류 '+size+'건 · '+(removed?'USB 분리 감지':'USB 분리 미감지'))
+   failure.silent=expired&&sent&&!final&&!wrong&&!size&&!removed&&d.opened
+   throw failure
+  }
   throw e
  }finally{
   clearTimeout(timer)
@@ -216,26 +231,33 @@ el('probe').onclick=async()=>{
   active(false)
  }
 }
-async function transfer(d,bytes,wait){
+async function transfer(d,bytes,wait,width=16){
  const channel={receive:null}
  const input=e=>channel.receive?.(e)
  d.addEventListener('inputreport',input)
  try{
-  await stream87(d,bytes,wait,channel)
+  await stream87(d,bytes,wait,channel,width)
  }finally{d.removeEventListener('inputreport',input)}
 }
-async function stream87(d,bytes,wait,channel){
- for(let pos=-1;pos<bytes.length;pos=pos<0?0:pos+16){
+async function stream87(d,bytes,wait,channel,width){
+ for(let pos=-1;pos<bytes.length;){
+  const b=packet(bytes,pos,width)
+  const end=pos<0?0:pos+b[6]
   if(pos>=0)await wait(pos%512===0?24:pos<8192?8:4)
   if(removed||!d.opened)throw Error('USB 연결 끊김')
-  const final=pos===bytes.length-16
+  const final=end===bytes.length
   if(final)status('마지막 패킷 전송 · 재부팅 대기 중…')
   let r
-  try{r=await exchange(d,packet(bytes,pos),pos<0?22:23,final?3000:15000,final,false,channel)}
-  catch(e){throw Error((pos<0?'시작':pos+' B')+' · '+e.message)}
+  try{r=await exchange(d,b,pos<0?22:7+b[6],final?3000:15000,final,false,channel)}
+  catch(e){
+   const failure=Error((pos<0?'시작':pos+' B')+' · '+e.message)
+   failure.restartable=pos>=0&&!final&&e.silent
+   throw failure
+  }
   if(pos<0&&r[31]===1)throw Error('파일 거부')
   if(final)last=true
-  if(pos>=0&&r){bar.value=pos+16;if(pos%512===0)status(bar.value.toLocaleString()+' / '+bytes.length.toLocaleString()+' B 응답 확인 · 키를 누르지 마세요.')}
+  if(pos>=0&&r){bar.value=end;if(pos%512===0)status(bar.value.toLocaleString()+' / '+bytes.length.toLocaleString()+' B 응답 확인 · 키를 누르지 마세요.')}
+  pos=end
  }
 }
 if(navigator.hid){
@@ -252,7 +274,9 @@ if(navigator.hid){
 }else{file.disabled=true;el("probe").disabled=true;status('데스크톱 Chrome 또는 Edge에서 열어 주세요.','warn')}
 flash.onclick=async()=>{
  if(busy||started||!before||!dev?.opened||removed){if(removed)status('같은 키보드를 다시 연결하세요.','warn');return}
- if(!confirm((target?target.join(' · '):'미등록 파일 · 출처와 버전을 직접 확인하세요.')+'\n87S에 펌웨어를 설치할까요?'))return
+ const width=compact87()?25:16
+ const allowRestart=width===25&&el('restartOnce').checked
+ if(!confirm((target?target.join(' · '):'미등록 파일 · 출처와 버전을 직접 확인하세요.')+(allowRestart?'\n중간 무응답 시 임시 저장 영역을 지우고 한 번 처음부터 다시 전송합니다.':'')+'\n87S에 펌웨어를 설치할까요?'))return
  active(true)
  try{
   await quiet87(dev)
@@ -264,7 +288,21 @@ flash.onclick=async()=>{
  }
  started=true;status('전송 시작 응답 대기 중…')
  try{
-  await transfer(dev,data,sleep)
+  try{await transfer(dev,data,sleep,width)}
+  catch(e){
+   if(!allowRestart||!e.restartable||removed||!dev.opened)throw e
+   status(e.message+' · 같은 기기인지 다시 확인합니다.','warn')
+   await sleep(400)
+   if(removed||!dev.opened)throw Error('USB 연결 끊김')
+   const current=await identify(dev)
+   if(removed||current.id!==before.id||current.label!==before.label)throw Error('기기 또는 버전 변경')
+   await quiet87(dev)
+   if(removed||!dev.opened)throw Error('USB 연결 끊김')
+   // D1 11 appends even on a duplicate offset. Always reset staging via D1 10.
+   bar.value=0
+   status('통신 재확인 완료 · 처음부터 다시 전송 중 (1/1)')
+   await transfer(dev,data,sleep,width)
+  }
   await reconnect()
  }catch(e){
   status(e.message+' · 설치 미확인. 자동 재전송하지 않습니다.','warn')
