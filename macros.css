@@ -25,3 +25,23 @@
 .bank87 input[type=text]{width:170px}
 .foot87 span{margin-right:auto}
 @media(max-width:760px){.body87{grid-template-columns:80px minmax(0,1fr)}.slots87{grid-template-columns:1fr}.bank87{padding:12px}.bank87 select{max-width:125px}}
+.fw87{width:min(100%,960px);margin:8px auto 48px;color:var(--text);font-size:14px;line-height:1.6;word-break:keep-all}
+.fw87 header,.fw87 details{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.fw87 header,.fw87 h3,.fw87 summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fw87 header{padding:22px 26px;justify-content:space-between;background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 9%,var(--surface)),var(--surface) 75%)}
+.fw87 h2{margin:4px 0;font-size:26px;font-weight:700}
+.fw87 h3{margin:26px 0 12px;font-size:16px;justify-content:space-between}
+.fw87 small,.fw87 p,.fw87 ul{font-size:13px;opacity:.8;margin:0;font-weight:400}
+.fw87 a,.fw87 em{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:7px;padding:9px 15px;text-decoration:none;font-weight:600}
+.fw87 em{padding:2px 8px;font:600 11px/1.7 system-ui}
+.fw87 details{margin-bottom:8px}
+.fw87 details.installed,.fw87 details:hover{border-color:var(--accent)}
+.fw87 summary{cursor:pointer;padding:15px 20px;font-weight:600;list-style:none}
+.fw87 summary b{color:var(--accent);min-width:48px}
+.fw87 summary span{flex:1;min-width:130px}
+.fw87 summary:after{content:'';width:7px;height:7px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg);margin:0 4px 4px 8px}
+.fw87 details[open] summary:after{transform:rotate(225deg);margin-bottom:-4px}
+.fw87 ul{list-style:disc;padding:0 28px 16px 94px}
+.fw87 li{margin:3px 0}
+.fw87 li::marker{color:var(--accent)}
+@media(max-width:760px){.fw87 ul{padding-left:36px}}
