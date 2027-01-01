@@ -1,0 +1,30 @@
+name: Publish 87S firmware
+on:
+  push:
+    branches: [firmware]
+    paths: ['*.uf2', 'catalog87.py', '.github/workflows/firmware.yml']
+permissions:
+  contents: write
+concurrency:
+  group: firmware-87s
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: firmware
+          fetch-depth: 0
+      - name: Validate UF2, create prerelease and publish index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 catalog87.py
+          git add catalog87.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update validated 87S firmware catalog"
+          git push origin HEAD:firmware
