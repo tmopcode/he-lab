@@ -310,9 +310,14 @@ function turboLink87(driver){
     let data;
     if(op==='batch'){
       if(!state.slots||!Array.isArray(times)||times.length!==2||!times.every(turboTime87))return;
-      data=state.slots.map(r=>r?[r[0],...times]:null);
+      if(key!=null&&(!Array.isArray(key)||!key.length))return;
+      data=state.slots.map(r=>r&&(key==null||key.includes(r[0]))?[r[0],...times]:r);
       const changed=data.filter((r,i)=>!turboEqual87(r,state.slots[i])).length;
       if(!changed||!window.confirm('현재 프로필의 등록된 키 중 '+changed+'개를 누름 '+times[0]+'ms · 대기 '+times[1]+'ms로 변경할까요?'))return;
+    }
+    if(op==='batch'){
+      const edits=data.filter((r,i)=>!turboEqual87(r,state.slots[i]));
+      if(edits.length===1){op='save';key=edits[0][0]}
     }
     if(op==='restore'){
       try{data=loadTurboBackup87()}catch(e){patch({message:e.message});return}
@@ -361,18 +366,25 @@ function TurboBatch87({link}){
   const h=reactExports.createElement;
   const [down,setDown]=reactExports.useState(10),[gap,setGap]=reactExports.useState(10);
   const rows=link.slots.filter(Boolean);
-  const changed=rows.filter(([,d,g])=>d!==down||g!==gap).length;
+  const [selection,select]=reactExports.useState(null);
+  const keys=rows.map(r=>r[0]);
+  const picked=selection===null?keys:keys.filter(k=>selection.includes(k));
+  const all=picked.length===keys.length;
+  const changed=rows.filter(([k,d,g])=>picked.includes(k)&&(d!==down||g!==gap)).length;
   const valid=turboTime87(down)&&turboTime87(gap);
   const field=(title,value,change)=>h('label',null,title,h('input',{type:'number',min:1,max:1000,step:1,disabled:link.busy,value:value||'',onChange:e=>change(Number(e.target.value))}),'ms');
   return h('section',{className:'batch87'},
-    h('div',{className:'bar87'},h('h3',null,'등록된 Turbo Key'),h('small',null,'누름 / 대기 · ms')),
+    h('div',{className:'bar87'},h('h3',null,'등록된 Turbo Key'),rows.length?h('button',{type:'button',className:'pick87',disabled:link.busy,onClick:()=>select(all?[]:null)},all?'전체 선택 해제':'전체 선택'):null),
+    rows.length?h('small',null,'변경할 키를 선택하세요.  '+picked.length+' / '+keys.length+'개 선택 · 누름 / 대기 (ms)'):null,
     rows.length?h('div',{className:'rows87'},rows.map(([k,d,g])=>
-      h('div',{key:k},h('kbd',null,turboName87(k)||'HID '+k),h('span',null,d+' / '+g)))):h('p',null,'키를 등록하면 여기에 표시됩니다.'),
+      h('label',{key:k,'data-picked':picked.includes(k)},
+        h('input',{type:'checkbox',disabled:link.busy,checked:picked.includes(k),onChange:e=>select(e.target.checked?[...picked,k]:picked.filter(x=>x!==k))}),
+        h('kbd',null,turboName87(k)||'HID '+k),h('span',null,d+' / '+g)))):h('p',null,'키를 등록하면 여기에 표시됩니다.'),
     rows.length?h('div',{className:'batchControls87'},
-      h('b',null,'전체 시간 변경'),field('누름',down,setDown),field('대기',gap,setGap),
+      h('b',null,all?'전체 시간 변경':'선택 시간 변경'),field('누름',down,setDown),field('대기',gap,setGap),
       ...[10,20].map(ms=>h('button',{key:ms,type:'button',className:'quick87','aria-pressed':down===10&&gap===ms,disabled:link.busy,onClick:()=>{setDown(10);setGap(ms)}},'10 / '+ms)),
-      h('button',{type:'button',disabled:link.busy||!valid||!changed,onClick:()=>link.run('batch',null,[down,gap])},'전체 저장'),
-      h('small',null,!valid?'1~1000ms 정수를 입력하세요.':changed?changed+'개 키 변경 예정':'모두 같은 시간입니다.')):null);
+      h('button',{type:'button',disabled:link.busy||!valid||!changed,onClick:()=>link.run('batch',picked,[down,gap])},all?'전체 저장':'선택 저장'),
+      h('small',null,!valid?'1~1000ms 정수를 입력하세요.':!picked.length?'키를 선택하세요.':(changed?changed+'개 변경 예정':'변경 없음')+' · 이론상 초당 '+(1000/(down+gap)).toFixed(1)+'회')):null);
 }
 function TurboDevicePanel87({link}){
   const h=reactExports.createElement;
