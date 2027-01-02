@@ -453,6 +453,7 @@ async function beginInline87(){
  active(true)
  status('연결된 키보드와 버전을 확인하고 있습니다…')
  try{
+  if(!await flushEdits87(edits87.get(api)))throw Error()
   for(let i=0;i<100&&api.queue.processing&&!scope87.signal.aborted;i++)await sleep(30)
   if(scope87.signal.aborted)return
   if(api.queue.processing||transferDevice87||!device?.opened||!matches(device))throw Error()
