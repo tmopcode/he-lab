@@ -415,8 +415,14 @@ async function capture17(api,keys,noise,token,progress){
  const items=keys.map(k=>({...k,low:Infinity,high:0,count:0,hits:0,above:false}))
  let started=false,last=null
  const gaps=[]
+ let held=0
  const observe=e=>{
   if(e.repeat||token.cancel||!started)return
+  if(token.probe){
+   if(e.type==='keydown')held++
+   else if(held){held--;token.released=true}
+   token.held=held>0
+  }
   if(last!==null&&e.timeStamp>=last)gaps.push(e.timeStamp-last)
   last=e.timeStamp
  }
@@ -448,6 +454,7 @@ async function capture17(api,keys,noise,token,progress){
   if(started)await send(2)
  }
  check()
+ progress(0)
  if(noise){
   if(items.length!==87||items.some(k=>k.count<2))throw Error('87키 전체의 표본이 부족합니다. 다시 측정해 주세요.')
   return {items:items.sort((a,b)=>b.hits-a.hits||b.high-a.high)}
@@ -478,12 +485,11 @@ function Bench17({table}){
    return labels.map((_,j)=>[n+'키 · '+label,...[...values.map(v=>v[j]),values[3][j]-values[0][j]].map(v=>v.toFixed(4))])
   })),[])
  return h('div',{className:'bench17'},
-  h('header',null,h('h2',null,'펌웨어 비교'),h('span',null,'가상 NKRO · 25개 위상별 시험'),
+  h('header',null,h('span',null,'NKRO · 입력 시점 25가지'),
    h('button',{onClick:()=>csv17('87S-virtual',[['통계',...head],...all.flatMap(group=>group.map((r,j)=>[labels[j],...r]))])},'비교표 CSV')),
   h('nav',{'aria-label':'통계 선택'},labels.map((s,i)=>h('button',{key:s,'aria-pressed':metric===i,onClick:()=>select(i)},s))),
   table(head,all.map(group=>group[metric])),
-  h('p',null,'센서 입력을 한 번에 바꾼 시점부터 USB 전송 버퍼에 기록될 때까지입니다. 스캔 50 kHz · 호스트 요청 8 kHz 가정 · 시간 간격 20 µs. 실제 스위치 이동과 PC 수신은 제외됩니다.'),
-  h('p',null,h('a',{href:'https://eyejokerdb.com/ko/compare/keyboard/geonworks-venom-80he-rgb-vs-hansung-magnetox3xl-vs-swagkey-transition-he-87s',target:'_blank',rel:'noopener noreferrer'},'눈쟁DB ↗'),' · Transition HE 87S 외부 참고값 · 펌웨어 미상 · 종합 0.19 ms · 전자석 종합 0.35 ms · 실성능 6,800 Hz · 유효 폴링레이트 미기재. 측정 구간이 달라 가상 결과와 직접 비교할 수 없습니다.'))
+  h('p',null,'가상 조건 · 스캔 50 kHz · 호스트 요청 8 kHz · 센서 변화부터 USB 버퍼 기록까지'))
 }
 function UsbResult18({usb:x}){
  const h=reactExports.createElement
@@ -492,7 +498,7 @@ function UsbResult18({usb:x}){
  return h('div',null,h('div',{className:'usb18'},cards.map(([name,v,unit])=>h('div',{key:name},h('span',null,name),h('strong',null,v,h('small',null,unit))))),
   h('p',null,x.probe?(x.hz?'연속 시험 보고 '+x.probes.toLocaleString()+'건 · 완료 간격 평균의 역수입니다.':'연속 간격 표본이 64개 미만입니다. 다시 시작한 뒤 Shift를 한 번 눌렀다 떼세요.'):'타건 보고 빈도는 입력 횟수에 따라 달라집니다. 최대 전송 속도는 연속 시험으로 확인하세요.'),
   h('p',null,'길이 오류 '+x.short+'건 · 완료 미확인 '+x.missing+'건 · 종료 시 전송 중 '+x.pending+'건은 미완료율에서 제외합니다. 간격 표준편차는 최근 최대 64건 기준입니다.'),
-  h('p',null,'키보드 USB 완료 인터럽트 기준입니다. 호스트의 빈 폴링, PC 도착 후 누락과 눈쟁DB 실성능은 이 방법으로 측정할 수 없습니다.'))
+  h('p',null,'키보드 USB 완료 인터럽트 기준입니다. PC 수신까지의 시간과 호스트의 전체 폴링 횟수는 포함하지 않습니다.'))
 }
 function Diagnostics17(){
  const h=reactExports.createElement,api=useAppSelector(getHIDAPI),device=useAppSelector(getDevice)
@@ -510,7 +516,7 @@ function Diagnostics17(){
  },[api,device,profile])
  const run=async (noise,probe=false)=>{
   if(!live||ref.current||switching||checking)return
-  const token=ref.current={probe};set('버전 확인 중…');result(null)
+  const token=ref.current={probe,mode:probe?0:noise?2:1};set('버전 확인 중…');result(null)
   try{
    const version=release87(await api.send(210,[84,75,1,0,0]))
    if(!/^RC[0-9]+$/.test(version)||Number(version.slice(2))<17)throw Error('RC17 이상이 필요합니다.')
@@ -518,7 +524,11 @@ function Diagnostics17(){
    if(probe&&!token.usb)throw Error('USB 연속 시험은 RC18 이상이 필요합니다.')
    if(token.cancel)return
    const keys=defs.map(({row,col},i)=>({row,col,name:getNameForByte(factoryLayers87[0][row*14+col],map,inverse),ap:rows?.[i]?.apData?.ap??base?.ap}))
-   const report=await capture17(api,keys,noise,token,n=>{if(ref.current===token)set((probe?'Shift를 한 번만 눌렀다 떼고 기다리세요':noise?'키에서 손을 떼세요':'평소처럼 입력하세요')+' · '+n+'초')})
+   const report=await capture17(api,keys,noise,token,n=>{
+    if(ref.current!==token||token.cancel)return
+    token.seconds=n
+    set(!n?'결과 읽는 중…':(probe?(token.held?'이제 모든 키를 떼세요':token.released?'손을 떼고 기다리세요':'Shift를 한 번 눌렀다 떼세요'):noise?'키에서 손을 떼세요':'여러 키를 평소처럼 입력하세요')+' · '+n+'초')
+   })
    if(ref.current===token){result(report);set('측정 완료')}
   }catch(e){if(ref.current===token)set(token.cancel?'측정을 중단했습니다.':/RC1[78]/.test(e.message)?e.message:'측정 실패 · 연결과 사이클 카운터 지원 여부를 확인하세요.')}
   finally{if(ref.current===token){ref.current=null;set(x=>token.cancel?'측정을 중단했습니다.':x)}}
@@ -530,23 +540,39 @@ function Diagnostics17(){
  ['브라우저 이벤트 간격 (ms)','표본', '평균','표준편차','P95','P99','최대'],['간격',data.gaps.length,...(data.gaps.length?measures17(data.gaps):[])]]:
  data?.items?[['물리 키','표본','최소 mm','최대 mm','변동폭 mm','AP mm','AP 도달'],...data.items.map(k=>[k.name,k.count,k.low,k.high,k.high-k.low,k.ap??'—',k.ap>0?k.hits:'—'])]:null
  if(data?.usb)deviceRows.push(...data.usb.csv)
+ const tasks=[
+  ['USB 연속 시험','전송 속도 · Hz','키를 모두 뗀 상태의 보고를 반복해서 보내고, USB 전송이 초당 몇 번 완료되는지 확인합니다.','시작 후 Shift를 한 번 눌렀다 떼고 기다리세요.'],
+  ['입력 성능 측정','타건 반응 · µs','센서 스캔, 입력 판정 후 전송 대기, USB 요청부터 완료까지 걸린 시간을 구간별로 확인합니다.','평소처럼 여러 키를 누르세요. 여기서 Hz는 타건에 따른 초당 보고 수입니다.'],
+  ['무입력 센서 검사','센서 흔들림 · mm','87개 키의 움직임을 차례로 읽어 손을 뗀 상태에서 작동 지점(AP)에 도달한 키를 찾습니다.','시작 전부터 끝날 때까지 모든 키에서 손을 떼세요.']
+ ]
+ const active=ref.current
+ const mode=active?active.mode:data?.items?2:data?.usb?.probe?0:data?.rows?1:-1
+ const step=active?.seconds===undefined?0:active.held?2:active.released?3:1
  return h(reactExports.Fragment,null,h('section',{className:'diag17'},
   h('header',null,h('h2',null,'성능 진단'),h('span',{role:'status'},status||(live?'대기 중 · 기본 꺼짐':'RC17 이상 키보드를 연결하세요')),
-  ref.current?h('button',{onClick:()=>{ref.current.cancel=true;set('중단 중…')}},'중단'):
-   ['USB 연속 시험','입력 성능 측정','무입력 센서 검사'].map((name,i)=>h('button',{key:name,disabled:!live||switching||checking,onClick:()=>run(i===2,i===0)},name))),
-  h('p',null,'RC18 · USB 연속 시험은 Shift를 한 번 눌렀다 떼면 빈 키 보고를 반복합니다. 시험 중에는 입력이 늦어질 수 있으니 다른 키를 누르지 마세요.'),
+  active?h('button',{onClick:()=>{ref.current.cancel=true;set('중단 중…')}},'중단'):h('small',null,'각 5초 · 자동 종료')),
+  h('div',{className:'tasks18'},tasks.map(([name,title,desc,tip],i)=>
+   h('article',{key:name,'data-current':mode===i},
+    h('strong',null,title),h('p',null,desc),h('p',{id:'how18-'+i},tip),
+    h('button',{'aria-describedby':'how18-'+i,disabled:!!active||!live||switching||checking,onClick:()=>run(i===2,i===0)},name)))),
+  (mode<0||mode===0)&&h('div',{className:'guide18'},
+   h('strong',null,'USB 연속 시험 · RC18 이상'),
+   h('ol',null,['시험 시작',h(reactExports.Fragment,null,h('kbd',null,'⇧ Shift'),' 한 번 누르기'),'모든 키 떼기','끝날 때까지 기다리기'].map((label,i)=>
+    h('li',{key:i,'aria-current':active?.seconds&&step===i?'step':undefined},label))),
+   h('p',null,'왼쪽·오른쪽 Shift 모두 됩니다. A 같은 일반 키도 되지만 글자가 입력되지 않는 Shift를 권장합니다. 시험 중에는 입력이 늦어질 수 있습니다.')),
+  active?.seconds>0&&h('progress',{className:'progress18',max:5,value:5-active.seconds,'aria-label':'측정 진행 시간'}),
+  data&&h('h3',{className:'result18'},tasks[mode][0]+' 결과'),
   data?.usb&&h(UsbResult18,{usb:data.usb}),
-  h('p',null,'각 5초 · 입력 성능은 여러 키를 눌러 확인하세요. 센서 검사 중에는 모든 키에서 손을 떼세요.'),
   deviceRows&&h('button',{onClick:()=>csv17('87S-device',deviceRows)},'측정 CSV'),
   data?.rows&&h(reactExports.Fragment,null,
-   h('p',null,'브라우저 누름·해제 간격 (자동 반복 제외) · '+(data.gaps.length?'평균 '+measures17(data.gaps)[0].toFixed(2)+' ms · '+data.gaps.length+'건':'표본 부족')+' · 타건 속도에 따라 달라집니다.'),
+   !data.usb?.probe&&h('p',null,'브라우저 누름·해제 간격 (자동 반복 제외) · '+(data.gaps.length?'평균 '+measures17(data.gaps)[0].toFixed(2)+' ms · '+data.gaps.length+'건':'표본 부족')+' · 타건 속도에 따라 달라집니다.'),
    table(['내부 측정 (µs)','표본','평균','P95','P99','최대'],data.rows.map(r=>[r.name,r.count,...r.values])),
    h('p',null,'측정 '+data.ms+' ms · '+data.cycles.toLocaleString()+' 사이클 · 전용 큐 최대 '+data.peak+'/255 · 포화 재시도 '+data.full+'회 · 공유 큐 대기 '+data.wait+'회 (가득 참 '+data.shared+'회)'),
    h('p',null,'평균·최대는 전체 표본, 백분위는 항목별 최근 최대 64건입니다. USB 큐 등록은 PC 도착 전 단계이며 실제 폴링레이트는 측정하지 않습니다.')),
   data?.items&&h(reactExports.Fragment,null,
    h('p',null,'87키 중 AP 도달 '+data.items.filter(k=>k.hits).length+'키 · 기기에서 보정한 거리 표본입니다. AP 도달은 이상 입력 후보이며 짧은 변화는 놓칠 수 있습니다.'),
    table(['물리 키','표본','최소 mm','최대 mm','변동폭 mm','AP mm','AP 도달'],data.items.map(k=>[k.name,k.count,k.low.toFixed(3),k.high.toFixed(3),(k.high-k.low).toFixed(3),k.ap??'—',k.ap>0?k.hits:'—']))))
- ,h('section',{className:'diag17 comparison17'},h(Bench17,{table})))
+ ,h('details',{className:'diag17 comparison17'},h('summary',null,'가상 시험 결과 보기 · 순정 및 RC16–18'),h(Bench17,{table})))
 }
 
 // The demo uses these simulation objects. The device build uses HIDAPI.
