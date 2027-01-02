@@ -3,27 +3,33 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://raw.githubusercontent.com/tmopcode/he-lab/; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23151a21%22/%3E%3Cpath d=%22M9 7v18m14-18v18M9 16h14%22 stroke=%22%23ffc7bf%22 stroke-width=%224%22/%3E%3C/svg%3E"><title>HE Lab · 87S 수동 업데이트</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:6vh 18px;background:#0c1015;color:#edf1f5;font:15px/1.65 system-ui;word-break:keep-all}
-main{margin:auto;max-width:710px}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{margin-bottom:20px}b,a{color:#fac9c1}a{text-underline-offset:5px}section{padding:clamp(16px,4vw,32px);background:#161c23;border:1px solid #303b47;border-radius:16px}
-h1{font-size:24px;margin:0}p,small{color:#afbfcb}p{margin:10px 0 22px}
-button,input::file-selector-button{background:#fac9c1;color:#211918;border:0;border-radius:7px;padding:11px 16px;font:bold 14px system-ui;cursor:pointer}#connect,input::file-selector-button{background:#303b47;color:#edf1f5;margin-right:8px}
-button:disabled,input:disabled{opacity:.48;cursor:default}input{max-width:100%;min-width:0}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:8px;margin:22px 0}dl div{padding:14px;background:#202731;border-radius:9px}dt{font-size:13px;color:#afbfcb}dd{margin:4px 0 0;font-weight:bold}
-progress{width:100%;accent-color:#fac9c1;height:12px}output{display:block;margin:8px 0 20px;overflow-wrap:anywhere;color:#d8e1eb}output[data-state=ok]{color:#80e5bd}output[data-state=warn]{color:#ffc799}footer{border-top:1px solid #303b47;padding-top:18px}
-</style></head><body><main><header><b>HE LAB　/　Transition 87S</b><a id="back" href="./#/">설정으로 돌아가기</a></header>
-<section><h1>수동 업데이트</h1><p>설정을 백업하고 다른 키보드 설정 탭을 닫아 주세요. 검사와 전송 중에는 키를 누르지 마세요. 매크로를 중지하고 손을 떼세요. 전송과 재부팅이 끝날 때까지 이 탭과 USB 연결을 유지하세요.</p>
-<div id="onlineInfo" hidden><b id="onlineLabel"></b><p>실물 검증 전입니다. 파일 검증 후 키보드를 연결하세요. 설치를 확인하기 전까지 기기에 쓰지 않습니다.</p><a href="./update87.html">수동 파일 선택으로 전환</a></div>
-<div class="row"><button id="probe">통신 검사만 실행</button><small>파일 없이 키 입력 상태와 응답을 확인합니다. 펌웨어를 쓰지 않습니다.</small></div>
-<hr style="margin:20px 0;border:0;border-top:1px solid #303b47">
-<div class="row"><input id="file" type="file" accept=".uf2" aria-label="87S 펌웨어 선택"><button id="connect" disabled>키보드 연결</button></div>
-<dl><div><dt>현재 버전</dt><dd id="before">—</dd></div><div><dt>설치할 버전</dt><dd id="target">—</dd></div><div><dt>재연결 후 버전</dt><dd id="after">—</dd></div></dl>
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;min-height:100dvh;padding:24px 14px;display:grid;place-items:center;background:#0c1015;color:#edf1f5;font:600 14px/1.5 system-ui;word-break:keep-all}
+main{width:min(660px,100%);min-width:0;border:1px solid #29323c;background:#151a20;border-radius:10px;padding:clamp(16px,4vw,30px);box-shadow:0 15px 60px #0004}
+header,.row,.package,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{margin-bottom:36px}header:before{content:'';background:#507fff;width:6px;height:18px;border-radius:3px}
+h1{font:inherit;margin:0}header a{margin-left:auto;font:22px/1 system-ui;text-decoration:none}a{color:#a9bbcc}
+.package{background:#1d232b;padding:13px 16px;border-radius:10px;margin:14px 0}
+.version{margin-right:auto}small,output,.info,footer{color:#a3b1c0;font-size:12px}
+button,input::file-selector-button{padding:8px 13px;border:1px solid #303945;border-radius:6px;background:#202731;color:inherit;font:600 12px system-ui;cursor:pointer}
+#flash:enabled{background:#4674e6;border-color:transparent;color:white}
+button:disabled,input:disabled{opacity:.55;cursor:default}input{min-width:0;max-width:100%}
+#meter{margin:24px 0 12px}progress{display:block;width:100%;height:10px;margin-top:4px;appearance:none;border:none}
+progress::-webkit-progress-bar{background:#1d232b;border-radius:8px;overflow:hidden}progress::-webkit-progress-value{background:#507fff}
+output{display:block;margin:12px 0;overflow-wrap:anywhere}output[data-state=ok]{color:#80e5bd}output[data-state=warn]{color:#ffc799}
+footer{margin-top:16px;justify-content:space-between}#onlineLabel{display:none}
+</style></head><body><main><header><h1>수동 업데이트</h1><a id="back" aria-label="닫기" title="설정으로 돌아가기" href="./#/">×</a></header>
+<div class="row"><input id="file" type="file" accept=".uf2" aria-label="87S 펌웨어 선택"></div>
+<div class="package"><div class="version">펌웨어 · 1 / 1<br><small>버전 <span id="before">—</span> → <span id="target">—</span></small></div>
+<button id="connect" disabled>키보드 연결</button><button id="flash" disabled>플래시</button></div>
 <div hidden id="rc9plan" style="background:#202731;padding:14px;border-radius:9px;margin-bottom:18px">
 <b>RC9 → RC11 · 시험 전송</b>
 <p style="margin:6px 0 10px">전송 횟수를 약 34% 줄입니다. 실물 검증 전입니다.</p>
 <label><input type="checkbox" id="restartOnce" autocomplete="off"> 중간 응답이 없으면 처음부터 한 번 다시 전송</label><br>
 <small>같은 기기와 키 입력 상태를 재확인한 뒤 임시 저장 영역을 다시 지웁니다. USB 분리, 응답 오류, 마지막 패킷에는 적용하지 않습니다.</small></div>
-<progress aria-label="전송 진행률" id="progress" value="0" max="265216"></progress>
+<div id="meter" hidden><span id="amount">0%</span><progress aria-label="전송 진행률" id="progress" value="0" max="265216"></progress></div>
 <output id="status" aria-live="polite">통신 검사 또는 87S용 UF2 파일 선택</output>
-<footer><small>전송 후 같은 키보드의 버전을 확인합니다.</small><button hidden id="retry">재연결 후 버전만 확인</button><button id="flash" disabled>플래시</button></footer></section></main>
-<script type="module" src="./update87.js?v=abce0bc1062d"></script></body></html>
+<div id="guide" class="info">설정을 백업하고 다른 설정 탭을 닫아 주세요. 매크로를 멈추고 키에서 손을 떼세요. 전송과 재부팅이 끝날 때까지 이 창과 USB 연결을 유지하세요.</div>
+<footer id="extra"><div id="onlineInfo" hidden><b id="onlineLabel"></b><a href="./update87.html">수동 파일 선택</a></div>
+<span>재연결 후 버전　<b id="after">—</b></span><button hidden id="retry">재연결 후 버전만 확인</button><button id="probe">통신 검사만 실행</button></footer></main>
+<script type="module" src="./update87.js?v=515af432786d"></script></body></html>

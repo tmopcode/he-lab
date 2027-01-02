@@ -56,9 +56,11 @@ function status(text,state=''){out.textContent=text;out.dataset.state=state}
 let rc11Image=false
 const onlineHash87=window.location?.hash||''
 const online87=onlineHash87.startsWith('#online')
+const reinstall87=onlineHash87.startsWith('#online-reinstall-')
 let channel87
 function eligible87(){
- return !online87||!!(channel87?.published&&data&&before&&newer87(before.base,before.rc,channel87)&&
+ return !online87||!!(channel87?.published&&data&&before&&(reinstall87?
+   before.base===channel87.base&&before.rc==='RC'+channel87.rc:newer87(before.base,before.rc,channel87))&&
    target?.[0]===channel87.base&&target[1]==='RC'+channel87.rc)
 }
 function compact87(){
@@ -68,6 +70,14 @@ function active(value){
  el('rc9plan').hidden=!compact87()||removed
  el('restartOnce').disabled=value||started||removed||!compact87()
  busy=value
+ flash.textContent=reinstall87?'다시 설치':online87?'업데이트':'플래시'
+ if(started){
+  el('probe').hidden=true
+  pair.hidden=true
+  file.hidden=true
+  el('extra').hidden=value
+  el('guide').hidden=value
+ }
  el('back').hidden=value
  file.disabled=online87||value||started||!!dev
  if(online87)el('onlineInfo').querySelector('a').hidden=value||started
@@ -200,7 +210,7 @@ pair.onclick=async()=>{
   if(!d.opened)throw Error('closed')
   removed=false;returned=false;dev=d;before=current;el('before').textContent=current.label
   if(!eligible87())status('동일하거나 더 높은 버전이거나 호환성을 확인할 수 없습니다. 자동 설치를 중단했습니다.','warn')
-  else status('설치할 버전을 확인하고 플래시를 누르세요.')
+  else status('설치할 버전을 확인하고 '+flash.textContent+'를 누르세요.')
  }catch(e){if(d?.opened)await d.close().catch(()=>{});status(e.message==='different'?'다른 기기입니다. 처음 연결한 키보드를 선택하세요.':'연결 또는 버전 조회 실패. 다른 설정 탭을 닫고 다시 연결하세요.','warn')}
  finally{active(false)}
 }
@@ -220,7 +230,7 @@ async function check(d){
   el('after').textContent=now.label
   const [state,text]=verdict(before,now,target)
   status(text,state);retry.hidden=state!=='warn'
-  if(state==='ok'||state==='same')bar.value=data.length
+  if(state==='ok'||state==='same'){bar.value=data.length;el('amount').textContent='전송 완료 · 100%'}
   return true
  }finally{if(d.opened)await d.close().catch(()=>{})}
 }
@@ -293,10 +303,15 @@ async function transfer(d,bytes,wait,width=16){
  }finally{d.removeEventListener('inputreport',input)}
 }
 async function stream87(d,bytes,wait,channel,width){
+ // RC11 fixed the queue conflict. Keep one request in flight and a block boundary pause.
+ const fast=before?.base==='1.1.6'&&/^RC[0-9]+$/.test(before.rc)&&Number(before.rc.slice(2))>=11&&width===16
  for(let pos=-1;pos<bytes.length;){
   const b=packet(bytes,pos,width)
   const end=pos<0?0:pos+b[6]
-  if(pos>=0)await wait(pos%512===0?24:pos<8192?8:4)
+  if(pos>=0){
+   const pause=fast?(pos%512===0?4:0):(pos%512===0?24:pos<8192?8:4)
+   if(pause)await wait(pause)
+  }
   if(removed||!d.opened)throw Error('USB 연결 끊김')
   const final=end===bytes.length
   if(final)status('마지막 패킷 전송 · 재부팅 대기 중…')
@@ -309,7 +324,10 @@ async function stream87(d,bytes,wait,channel,width){
   }
   if(pos<0&&r[31]===1)throw Error('파일 거부')
   if(final)last=true
-  if(pos>=0&&r){bar.value=end;if(pos%512===0)status(bar.value.toLocaleString()+' / '+bytes.length.toLocaleString()+' B 응답 확인 · 키를 누르지 마세요.')}
+  if(pos>=0&&r&&(end%512===0||final)){
+   bar.value=end
+   el('amount').textContent='('+(end/1024).toFixed(1)+' kB / '+(bytes.length/1024).toFixed(1)+' kB) '+Math.floor(100*end/bytes.length)+'%'
+  }
   pos=end
  }
 }
@@ -344,7 +362,7 @@ flash.onclick=async()=>{
   active(false)
   return
  }
- started=true;status('전송 시작 응답 대기 중…')
+ started=true;active(true);el('meter').hidden=false;status('전송 중 · 키를 누르거나 USB를 분리하지 마세요.')
  try{
   try{await transfer(dev,data,sleep,width)}
   catch(e){
@@ -357,7 +375,7 @@ flash.onclick=async()=>{
    await quiet87(dev)
    if(removed||!dev.opened)throw Error('USB 연결 끊김')
    // D1 11 appends even on a duplicate offset. Always reset staging via D1 10.
-   bar.value=0
+   bar.value=0;el('amount').textContent='0%'
    status('통신 재확인 완료 · 처음부터 다시 전송 중 (1/1)')
    await transfer(dev,data,sleep,width)
   }
@@ -370,14 +388,14 @@ flash.onclick=async()=>{
 }
 async function download87(){
  file.hidden=true
- document.querySelector('h1').textContent=document.title='온라인 업데이트'
+ document.querySelector('h1').textContent=document.title='온라인 업그레이드'
  el('onlineInfo').hidden=false
  el('onlineLabel').textContent='최신 시험판 확인 중…'
  active(true)
  status('GitHub에서 시험판을 받아 검증하고 있습니다…')
  try{
   const {latest:c}=await catalog87()
-  if(onlineHash87!=='#online'&&onlineHash87!=='#online-'+c.hash)throw Error('changed')
+  if(onlineHash87!=='#online'&&onlineHash87!=='#online-'+(reinstall87?'reinstall-':'')+c.hash)throw Error('changed')
   el('onlineLabel').textContent=c.base+' · RC'+c.rc+' 시험판'
   const response=await fetch(c.url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
   if(!response.ok)throw Error()

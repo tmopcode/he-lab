@@ -53,3 +53,16 @@
 .notice87 footer{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
 .notice87 button{border:1px solid var(--line);border-radius:7px;color:inherit;background:transparent;padding:9px 14px;cursor:pointer;font:inherit}
 .notice87 button:last-child{background:var(--accent);color:var(--accent-text,#10141a);font-weight:650}
+.upgrade87{box-sizing:border-box;margin:auto;width:min(660px,94vw);padding:30px 30px 60px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font:600 14px/1.5 system-ui;word-break:keep-all}
+.upgrade87::backdrop{background:#05090db0}
+.upgrade87 header,.package87{display:flex;align-items:center;gap:10px}
+.upgrade87 header{margin-bottom:38px}
+.upgrade87 header:before{content:'';background:var(--accent);width:6px;height:18px;border-radius:3px}
+.upgrade87 button{cursor:pointer;color:inherit;font:600 12px system-ui;border:1px solid var(--line);border-radius:6px;background:transparent;padding:8px 13px}
+.upgrade87 header button{margin-left:auto;padding:0 3px;border:0;color:var(--muted);font:22px/1 system-ui}
+.upgrade87 button:hover{color:var(--accent)}
+.package87{flex-wrap:wrap;background:var(--surface2);border-radius:10px;padding:13px 16px}
+.package87 div{margin-right:auto}
+.package87 p{color:var(--muted);font-size:12px;margin:0}
+.package87 span{padding:3px 10px;border-radius:30px;font-size:11px;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.package87 span[data-same=true]{color:#20bd54;background:#15964124}
