@@ -79,3 +79,6 @@
 .transfer87 output[data-state=warn]{color:#ffba84}
 .transfer87 output[data-state=ok]{color:#68dbaf}
 .transfer87 button:disabled{opacity:.55;cursor:default}
+.profileWait87{margin:auto;background:var(--surface);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:16px 24px;font:600 14px system-ui;animation:wait87 .18s step-end}
+.profileWait87::backdrop{background:#05090d55;animation:wait87 .18s step-end}
+@keyframes wait87{from{opacity:0}to{opacity:1}}
