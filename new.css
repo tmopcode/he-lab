@@ -293,4 +293,8 @@ html[data-shell=clear] #root .sc-hRgSog{--keycap-a-text:#fff;--ink87:#151519}
 .bench17 nav button[aria-pressed=true]{background:var(--mono);color:var(--inverse)}
 .bench17 a{color:var(--text);text-decoration:underline}
 .bench17 tbody tr:nth-child(4n+1){background:var(--surface2)}
-.bench17 tbody td:nth-child(4){font-weight:700}
+.bench17 tbody td:nth-child(5){font-weight:700}
+.usb18{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin:16px 0}
+.usb18>div{display:grid;gap:6px;background:var(--surface2);border:1px solid var(--line);padding:14px 16px;border-radius:10px}
+.usb18 strong{font-variant-numeric:tabular-nums;letter-spacing:-.035em;font-size:clamp(20px,1.8vw,28px)}
+.usb18 small{font-size:13px;color:var(--muted);margin-left:5px;letter-spacing:0}
