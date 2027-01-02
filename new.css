@@ -315,3 +315,9 @@ html[data-shell=clear] #root .sc-hRgSog{--keycap-a-text:#fff;--ink87:#151519}
 .result18{margin:18px 0 12px;font-size:16px}
 .comparison17 summary{cursor:pointer;font-weight:600;font-size:14px}
 .comparison17[open] summary{margin-bottom:16px}
+html:not(.light) #root .quick87 .quickCards87 button[aria-pressed=true]{background:#414247;border-color:#86878d;color:#f3f3f5}
+html:not(.light) #root .quick87 .quickCards87 button[aria-pressed=true] small{color:#d6d6db}
+html:not(.light) #root .quick87 .quickCards87 button[aria-pressed=true]:hover{border-color:#c1c2c7}
+html.light #root .quick87 .quickCards87 button[aria-pressed=true]{background:#5b5d63;border-color:#55575d;color:#fafafa}
+html.light #root .quick87 .quickCards87 button[aria-pressed=true] small{color:#eeeff2}
+html.light #root .quick87 .quickCards87 button[aria-pressed=true]:hover{border-color:#34363a}
