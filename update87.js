@@ -49,7 +49,10 @@ function packet(data,pos,width=16){
  else{b[6]=Math.min(width,512-pos%512,data.length-pos);b.set(data.subarray(pos,pos+b[6]),7)}
  return b
 }
-const el=id=>document.getElementById(id)
+const inline87=typeof context87==='object'?context87:null
+const scope87=inline87?new AbortController():null
+const options87=scope87?{signal:scope87.signal}:undefined
+const el=id=>inline87?inline87.panel.querySelector('#'+id):document.getElementById(id)
 const file=el('file'),pair=el('connect'),flash=el('flash'),retry=el('retry'),bar=el('progress'),out=el('status')
 const filter={vendorId:0x534b,productId:0x875c,usagePage:65376,usage:97}
 const matches=d=>d.vendorId===filter.vendorId&&d.productId===filter.productId&&d.collections.some(c=>c.usagePage===65376&&c.usage===97)
@@ -57,9 +60,9 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let data,target,dev,before,started=false,busy=false,removed=false,last=false,returned=false
 function status(text,state=''){out.textContent=text;out.dataset.state=state}
 let rc11Image=false
-const onlineHash87=window.location?.hash||''
+const onlineHash87=inline87?(inline87.online?'#online'+(inline87.hash?'-'+inline87.hash:''):''):window.location?.hash||''
 const online87=onlineHash87.startsWith('#online')
-const reinstall87=onlineHash87.startsWith('#online-reinstall-')
+let reinstall87=onlineHash87.startsWith('#online-reinstall-')
 let channel87
 function eligible87(){
  return !online87||!!(channel87?.published&&data&&before&&(reinstall87?
@@ -78,18 +81,18 @@ function active(value){
   el('probe').hidden=true
   pair.hidden=true
   file.hidden=true
-  el('extra').hidden=value
-  el('guide').hidden=value
+  el('extra').hidden=!!inline87||value
+  el('guide').hidden=!!inline87||value
  }
- el('back').hidden=value
- file.disabled=online87||value||started||!!dev
+ el('back').hidden=value&&(!inline87||started||inline87.locked)
+ file.disabled=online87||value||started||(!inline87&&!!dev)
  if(online87)el('onlineInfo').querySelector('a').hidden=value||started
  pair.disabled=value||started||!data||(!!dev&&!removed)
  flash.disabled=value||started||removed||!dev?.opened||!before||!eligible87()
  retry.disabled=value
  el("probe").disabled=value||started
 }
-window.addEventListener('beforeunload',e=>{if(busy&&started){e.preventDefault();e.returnValue=''}})
+window.addEventListener('beforeunload',e=>{if(busy&&started){e.preventDefault();e.returnValue=''}},options87)
 function validateUF2(bytes){
  if(!bytes.length||bytes.length%512||bytes.length>512*1024)return false
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length)
@@ -132,7 +135,7 @@ async function readRelease87(bytes){
   return {goal:releases[hash]||null,wire:bytes,embedded:false}
 }
 file.onchange=async()=>{
- if(online87||busy||started||dev)return
+ if(online87||busy||started||(!inline87&&dev))return
  rc11Image=false;el('restartOnce').checked=false
  data=target=null;active(true);el('target').textContent='—'
  try{
@@ -147,6 +150,7 @@ file.onchange=async()=>{
   target=result.goal
   data=result.wire;bar.max=data.length
   el('target').textContent=target?target.join(' · '):'87S · 미등록 파일'
+  if(inline87&&target)el('badge87').textContent='파일 확인 완료'
   status(result.embedded?'파일에서 버전을 읽었습니다. 신뢰하는 출처의 파일만 사용하세요.':target?'파일 확인 완료. 키보드를 연결하세요.':'파일 형식만 확인했습니다. 미등록 파일은 설치 성공을 자동 판정할 수 없습니다.',target?'':'warn')
  }catch(e){status(e.message==='metadata'?'버전 정보 또는 파일 검증에 실패했습니다. 원본 파일을 확인하세요.':'87S용 UF2 블록 형식을 확인할 수 없습니다.','warn')}
  finally{active(false)}
@@ -343,8 +347,8 @@ if(navigator.hid){
   pair.textContent='다시 연결 및 확인'
   status('분리 확인 · 같은 키보드를 다시 꽂고 다시 연결 및 확인을 누르세요.')
   active(busy)
- })
- navigator.hid.addEventListener('connect',e=>{if(started&&removed&&matches(e.device))returned=true})
+ },options87)
+ navigator.hid.addEventListener('connect',e=>{if(started&&removed&&matches(e.device))returned=true},options87)
 }else{file.disabled=true;el("probe").disabled=true;status('데스크톱 Chrome 또는 Edge에서 열어 주세요.','warn')}
 flash.onclick=async()=>{
  if(!eligible87())return
@@ -353,9 +357,10 @@ flash.onclick=async()=>{
  const allowRestart=width===25&&el('restartOnce').checked
  const transition=online87&&before.rc==='순정'?'순정 펌웨어를 HE LAB 커스텀 시험판으로 교체합니다.\n':''
  if(!confirm(transition+(online87?'실물 미검증 시험판 · 설정 백업을 확인하세요.\n':'')+(target?target.join(' · '):'미등록 파일 · 출처와 버전을 직접 확인하세요.')+(allowRestart?'\n중간 무응답 시 임시 저장 영역을 지우고 한 번 처음부터 다시 전송합니다.':'')+'\n87S에 펌웨어를 설치할까요?'))return
+ if(inline87)inline87.locked=true
  active(true)
  try{
-  if(online87){
+  if(online87||inline87){
    const check=await identify(dev)
    if(check.id!==before.id||check.label!==before.label)throw Error('기기 또는 버전이 바뀌었습니다.')
   }
@@ -392,7 +397,7 @@ flash.onclick=async()=>{
 }
 async function download87(){
  file.hidden=true
- document.querySelector('h1').textContent=document.title='온라인 업그레이드'
+ if(!inline87)document.querySelector('h1').textContent=document.title='온라인 업그레이드'
  el('onlineInfo').hidden=false
  el('onlineLabel').textContent='최신 시험판 확인 중…'
  active(true)
@@ -400,6 +405,15 @@ async function download87(){
  try{
   const {latest:c}=await catalog87()
   if(onlineHash87!=='#online'&&onlineHash87!=='#online-'+(reinstall87?'reinstall-':'')+c.hash)throw Error('changed')
+  if(inline87){
+   if(scope87.signal.aborted)return
+   reinstall87=before.base===c.base&&before.rc==='RC'+c.rc
+   const newer=newer87(before.base,before.rc,c)
+   el('target').textContent='v'+c.base+' RC'+c.rc
+   el('badge87').dataset.same=String(reinstall87)
+   el('badge87').textContent=reinstall87?'최신 버전입니다':newer?(before.rc==='순정'?'HE LAB 커스텀 시험판':'새 시험판'):'설치 대상 아님'
+   if(!newer&&!reinstall87){status('현재 버전보다 낮거나 호환되지 않는 펌웨어입니다.','warn');return}
+  }
   el('onlineLabel').textContent=c.base+' · RC'+c.rc+' 시험판'
   const response=await fetch(c.url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
   if(!response.ok)throw Error()
@@ -411,12 +425,55 @@ async function download87(){
   if(!result.embedded||result.goal[0]!==c.base||result.goal[1]!=='RC'+c.rc)throw Error()
   if(JSON.stringify(result.notes)!==JSON.stringify(c.notes))throw Error()
   channel87=c;target=result.goal;data=result.wire;bar.max=data.length
-  el('target').textContent=target.join(' · ')
-  status('SHA-256 · 기종 · 버전 확인 완료. 키보드를 연결하세요.','ok')
+  if(!inline87)el('target').textContent=target.join(' · ')
+  if(inline87)status('')
+  else status('SHA-256 · 기종 · 버전 확인 완료. 키보드를 연결하세요.','ok')
  }catch(e){
   data=target=null
   el('onlineLabel').textContent='업데이트 준비 중단'
   status(e.message==='changed'?'배포 버전이 변경되었습니다. 펌웨어 탭에서 다시 확인하세요.':'다운로드 또는 파일 검증에 실패했습니다. 전송하지 않았습니다. 새로고침하거나 수동 파일 선택을 이용하세요.','warn')
  }finally{active(false)}
 }
-if(online87)download87()
+async function beginInline87(){
+ const {api,panel}=inline87
+ const device=api?.hid?._device?._HIDDevice
+ function dismiss(e){
+  e.preventDefault()
+  if(busy&&(started||inline87.locked))return
+  scope87.abort()
+  panel.close()
+  panel.remove()
+  if(started||removed){
+   try{window.sessionStorage.setItem('return87',inline87.origin)}catch{}
+   window.location.reload()
+  }else if(transferDevice87===device){transferDevice87=null;inline87.resume?.()}
+ }
+ el('back').onclick=dismiss
+ panel.oncancel=dismiss
+ active(true)
+ status('연결된 키보드와 버전을 확인하고 있습니다…')
+ try{
+  for(let i=0;i<100&&api.queue.processing&&!scope87.signal.aborted;i++)await sleep(30)
+  if(scope87.signal.aborted)return
+  if(api.queue.processing||transferDevice87||!device?.opened||!matches(device))throw Error()
+  transferIdle87=new Promise(resolve=>{inline87.resume=resolve})
+  transferDevice87=dev=device
+  inline87.locked=true
+  active(true)
+  before=await identify(dev)
+  inline87.locked=false
+  if(removed||!dev.opened)throw Error()
+  el('before').textContent='v'+before.base+' '+before.rc
+  if(online87)await download87()
+  else{
+   file.hidden=false
+   el('badge87').textContent='파일 선택'
+   status('')
+  }
+ }catch{
+  el('badge87').textContent='확인 실패'
+  status('키보드 연결과 버전을 확인할 수 없습니다. 닫고 다시 연결해 주세요.','warn')
+ }finally{inline87.locked=false;active(false)}
+}
+if(inline87)beginInline87()
+else if(online87)download87()
