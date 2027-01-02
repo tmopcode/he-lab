@@ -1,5 +1,8 @@
 const releases={"8a20a9b22611c9ba9570f5b2a63a110d3ea6cbfd07ae89900d55c9d309381cd5": ["1.1.6", "\uc21c\uc815"], "feb626a4d372fc610a6e84e99184f54640af8bcaa2f3c130265f845c755624ca": ["1.1.6", "RC1"], "209a78c3276dfc0ec5a2731fa41045fc33e3c9c2a338905235cfac132183b6e5": ["1.1.6", "RC2"], "7797cea8c9a530fd2d334980e85223b79b5e5cb860c6e87a81dffeee745091a4": ["1.1.6", "RC3"], "44734d834c8ce93df0ca6f174b054500903bb00bd217d1a4a5bcc7db7a111d5f": ["1.1.6", "RC4"], "520a33df76b7b95c4feb013e7ed5a9b6690a9d80b0102a977c4d7dbd48fd7c19": ["1.1.6", "RC5"], "4d13cfc54b10e186425a156af6bc6c494ef37014dcb74a8dd0337487a8d19ee9": ["1.1.6", "RC6"], "c2e3d1383105f4164555486f4bc73e5e26481c6f92656c580337b07aa84a2ce7": ["1.1.6", "RC7"], "754d2dd9497e97684221b57c6a054c300c90c67111bdfbcac2739dba90a5dcf4": ["1.1.6", "RC8"], "ed368ddfd26873fa355d2d7028547c23e2b2f90fa8ae2224bfdeb3c510bb8580": ["1.1.6", "RC9"]};
 function release87(r){
+  // Stock 1.1.6 echoes the complete unsupported T87K query with only byte 0 replaced.
+  // A local timeout is [255], not a device identification.
+  if(r?.length===32&&Array.from(r).every((v,i)=>v===([255,84,75,1][i]??0)))return '순정';
   if(!r||r.length!==32||![210,84,75,1,0,0,0,0,0,0,0].every((v,i)=>v===r[i])||
      ![84,56,55,75,16].every((v,i)=>r[12+i]===v))return '';
   if(r[25]>=10&&r[25]<=255&&Number.isInteger(r[25]))return 'RC'+r[25];
@@ -16,7 +19,7 @@ const fallback87=Object.freeze({
   url:'https://raw.githubusercontent.com/tmopcode/he-lab/d45479f087fd747788003edaec040323066196de/Transition-87S-v1.1.6-Turbo-RC12-UNVERIFIED.uf2'
 })
 function newer87(base,rc,release){
-  return base===release.base&&/^RC[1-9]\d*$/.test(rc)&&Number(rc.slice(2))<release.rc
+  return base===release.base&&(rc==='순정'?base==='1.1.6':/^RC[1-9]\d*$/.test(rc)&&Number(rc.slice(2))<release.rc)
 }
 function validNotes87(notes){
   return Array.isArray(notes)&&notes.length>=2&&notes.length<=12&&
@@ -190,7 +193,7 @@ async function identify(d){
  const v=await get(2,4)
  const base=[v[4],v[5]>>4,v[5]&15].join('.')
  const r=await get(210,84,75,1,0,0)
- const rc=r[0]===255?'순정':release87(r)
+ const rc=release87(r)
  if(!rc||base==='0.0.0')throw Error('버전 응답 확인 실패')
  return {id:id.join(','),base,rc,label:base+' · '+rc}
 }
@@ -348,7 +351,8 @@ flash.onclick=async()=>{
  if(busy||started||!before||!dev?.opened||removed){if(removed)status('같은 키보드를 다시 연결하세요.','warn');return}
  const width=compact87()?25:16
  const allowRestart=width===25&&el('restartOnce').checked
- if(!confirm((online87?'실물 미검증 시험판 · 설정 백업을 확인하세요.\n':'')+(target?target.join(' · '):'미등록 파일 · 출처와 버전을 직접 확인하세요.')+(allowRestart?'\n중간 무응답 시 임시 저장 영역을 지우고 한 번 처음부터 다시 전송합니다.':'')+'\n87S에 펌웨어를 설치할까요?'))return
+ const transition=online87&&before.rc==='순정'?'순정 펌웨어를 HE LAB 커스텀 시험판으로 교체합니다.\n':''
+ if(!confirm(transition+(online87?'실물 미검증 시험판 · 설정 백업을 확인하세요.\n':'')+(target?target.join(' · '):'미등록 파일 · 출처와 버전을 직접 확인하세요.')+(allowRestart?'\n중간 무응답 시 임시 저장 영역을 지우고 한 번 처음부터 다시 전송합니다.':'')+'\n87S에 펌웨어를 설치할까요?'))return
  active(true)
  try{
   if(online87){
