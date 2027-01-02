@@ -18,7 +18,19 @@ button:disabled,input:disabled{opacity:.55;cursor:default}input{min-width:0;max-
 progress::-webkit-progress-bar{background:#1d232b;border-radius:8px;overflow:hidden}progress::-webkit-progress-value{background:#507fff}
 output{display:block;margin:12px 0;overflow-wrap:anywhere}output[data-state=ok]{color:#80e5bd}output[data-state=warn]{color:#ffc799}
 footer{margin-top:16px;justify-content:space-between}#onlineLabel{display:none}
-</style></head><body><main><header><h1>수동 업데이트</h1><a id="back" aria-label="닫기" title="설정으로 돌아가기" href="./#/">×</a></header>
+:root{color-scheme:dark;--base:#0b0b0c;--panel:#171719;--tile:#242427;--ink:#f3f3f5;--sub:#b4b4ba;--edge:#38383d;--fill:#414247;--rim:#86878d}
+html.light{color-scheme:light;--base:#f6f6f7;--panel:#fff;--tile:#eeeef0;--ink:#202126;--sub:#575860;--edge:#d8d8de;--fill:#5b5d63;--rim:#55575d}
+body{background:var(--base);color:var(--ink)}
+main{background:var(--panel);border-color:var(--edge);box-shadow:0 12px 40px #0001}
+.package,#rc9plan,button,input::file-selector-button{background:var(--tile)!important;border-color:var(--edge)}
+#flash:enabled{background:var(--fill)!important;border-color:var(--rim);color:#fafafa}
+small,output,.info,footer,a{color:var(--sub)}
+header:before{background:var(--rim)}
+progress::-webkit-progress-value{background:var(--rim)}
+progress::-webkit-progress-bar{background:var(--tile)}
+.light output[data-state=ok]{color:#13634d}
+.light output[data-state=warn]{color:#884009}
+</style><script src="./theme87.js"></script></head><body><main><header><h1>수동 업데이트</h1><a id="back" aria-label="닫기" title="설정으로 돌아가기" href="./#/">×</a></header>
 <div class="row"><input id="file" type="file" accept=".uf2" aria-label="87S 펌웨어 선택"></div>
 <div class="package"><div class="version">펌웨어 · 1 / 1<br><small>버전 <span id="before">—</span> → <span id="target">—</span></small></div>
 <button id="connect" disabled>키보드 연결</button><button id="flash" disabled>플래시</button></div>

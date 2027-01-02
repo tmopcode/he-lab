@@ -31,6 +31,7 @@ function StudioGuide({mode,required}){
 function StudioTheme(){
  const h=reactExports.createElement,dispatch=useAppDispatch(),light=useAppSelector(getThemeSource)==='light'
  const [shell,setShell]=reactExports.useState(null)
+ reactExports.useLayoutEffect(()=>{try{localStorage.setItem('he-theme87',light?'light':'dark')}catch{}},[light])
  reactExports.useLayoutEffect(()=>{document.documentElement.dataset.shell=shell||(light?'clear':'smoke')},[light,shell])
  return h('div',{className:'studioTheme'},
  h('select',{value:shell||(light?'clear':'smoke'),'aria-label':'키보드 외형',onChange:e=>setShell(e.target.value)},h('option',{value:'smoke'},'스모크 블랙'),h('option',{value:'clear'},'투명 화이트')),
@@ -394,13 +395,18 @@ function stats17(buf){
   const req=u(868),done=u(872),short=u(876),pending=Number(!!u(888))+Number(!!u(904))
   const missing=req-pending-done-short,interval=rows[4],recent=interval.samples
   if(missing<0||rows[3].count!==done||interval.count>done||![1,4].includes(u(932)))throw Error('USB 통계 불일치')
-  const hz=probe&&interval.count>=64&&interval.mean>0?Math.round(1e6/interval.mean):null
+  const hz=probe&&interval.count>=64&&interval.mean>0?1e6/interval.mean:null
+  const peak=u(1224)/mhz
+  const tail=recent.length?recent[Math.ceil(.95*recent.length)-1]:0
+  const median=recent.length?(recent[Math.floor((recent.length-1)/2)]+recent[Math.floor(recent.length/2)])/2:0
+  const span=interval.count*interval.mean/1000
   const jitter=recent.length>1?measures17(recent)[1].toFixed(2):'—'
   const lost=req>pending?((missing+short)*100/(req-pending)).toFixed(3):'—'
   const rate=(done*1000/ms).toFixed(1)
-  report.usb={req,done,short,pending,missing,probe,hz,jitter,lost,rate,probes:u(936),
+  report.usb={req,done,short,pending,missing,probe,hz,jitter,lost,rate,probes:u(936),peak,tail,median,span,interval,
     csv:[['시험','연속 유효 Hz','전체 완료 Hz','간격 표준편차 µs','요청','완료','전송 중','길이 오류','완료 미확인','미완료율 %','시험 보고 완료'],
-     [probe?'연속':'타건',hz??'—',rate,jitter,req,done,pending,short,missing,lost,u(936)]]}
+     [probe?'연속':'타건',hz?.toFixed(4)??'—',rate,jitter,req,done,pending,short,missing,lost,u(936)],
+     ...(hz?[['간격 수','유효 구간 ms','평균 µs','최대 µs','최근 중앙값 µs','최근 P95 µs'],[interval.count,span.toFixed(3),interval.mean.toFixed(4),peak.toFixed(4),median.toFixed(4),tail.toFixed(4)],['최근 완료 간격 µs (오름차순)'],...recent.map(v=>[v.toFixed(4)])]:[])]}
  }
  return report
 }
@@ -493,12 +499,28 @@ function Bench17({table}){
 }
 function UsbResult18({usb:x}){
  const h=reactExports.createElement
- const cards=[[x.probe?'연속 전송 실성능':'타건 보고 빈도',x.probe?(x.hz?x.hz.toLocaleString():'—'):x.rate,'Hz'],
+ const cards=[[x.probe?'연속 전송 실성능':'타건 보고 빈도',x.probe?(x.hz?x.hz.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—'):x.rate,'Hz'],
   ['완료 간격 표준편차',x.jitter,'µs'],['정상 완료 / 요청',x.done+' / '+x.req,'건'],['미완료율',x.lost,'%']]
  return h('div',null,h('div',{className:'usb18'},cards.map(([name,v,unit])=>h('div',{key:name},h('span',null,name),h('strong',null,v,h('small',null,unit))))),
+  x.hz&&h('section',{className:'detailHz18'},
+   h('b',null,'완료 간격 · 전체 '+x.interval.count.toLocaleString()+'개'),
+   h('p',null,'유효 구간 '+(x.span/1000).toFixed(3)+'초 · 평균 '+x.interval.mean.toFixed(3)+' µs · 최대 '+x.peak.toFixed(2)+' µs'),
+   h('p',null,'최근 64개 · 중앙값 '+x.median.toFixed(2)+' µs · P95 '+x.tail.toFixed(2)+' µs · 범위 '+x.interval.samples[0].toFixed(2)+'–'+x.interval.samples.at(-1).toFixed(2)+' µs'),
+   h('p',null,'8,000 Hz는 평균 간격 125 µs에 해당합니다. 간헐적인 지연은 최대 간격을 확인하세요. 소수점은 계산값이며 기기 시계 오차가 포함됩니다.')),
   h('p',null,x.probe?(x.hz?'연속 시험 보고 '+x.probes.toLocaleString()+'건 · 완료 간격 평균의 역수입니다.':'연속 간격 표본이 64개 미만입니다. 다시 시작한 뒤 Shift를 한 번 눌렀다 떼세요.'):'타건 보고 빈도는 입력 횟수에 따라 달라집니다. 최대 전송 속도는 연속 시험으로 확인하세요.'),
   h('p',null,'길이 오류 '+x.short+'건 · 완료 미확인 '+x.missing+'건 · 종료 시 전송 중 '+x.pending+'건은 미완료율에서 제외합니다. 간격 표준편차는 최근 최대 64건 기준입니다.'),
   h('p',null,'키보드 USB 완료 인터럽트 기준입니다. PC 수신까지의 시간과 호스트의 전체 폴링 횟수는 포함하지 않습니다.'))
+}
+function series18(list){
+ const valid=list.filter(x=>Number.isFinite(x.hz)),rates=valid.map(x=>x.hz)
+ const mean=rates.length?measures17(rates)[0]:null
+ const sd=rates.length>1?measures17(rates)[1]:null
+ const weighted=valid.length?1000*valid.reduce((s,x)=>s+x.interval.count,0)/valid.reduce((s,x)=>s+x.span,0):null
+ const summary=[mean,valid.length?Math.min(...rates):null,valid.length?Math.max(...rates):null,sd,weighted]
+ const labels=['회차 평균','최소','최대','회차 표준편차','구간 합산']
+ const header=['회차','연속 전송 Hz','유효 시간 (초)','평균 간격 µs','최대 간격 µs','미완료율 %']
+ const body=list.map((x,i)=>[i+1,x.hz?.toFixed(2)??'표본 부족',(x.span/1000).toFixed(3),x.interval.count?x.interval.mean.toFixed(3):'—',x.interval.count?x.peak.toFixed(2):'—',x.lost])
+ return {summary,labels,header,body,n:rates.length,csv:[labels.map(t=>t+' Hz'),summary.map(v=>v?.toFixed(4)??'—'),header,...body]}
 }
 function Diagnostics17(){
  const h=reactExports.createElement,api=useAppSelector(getHIDAPI),device=useAppSelector(getDevice)
@@ -506,16 +528,20 @@ function Diagnostics17(){
  const rows=useAppSelector(getSelectedActuationMap),base=useAppSelector(getAPDefault),profile=useAppSelector(getProfileIdx)
  const switching=useAppSelector(getSwitching),checking=useAppSelector(getChecking)
  const [status,set]=reactExports.useState(''),[data,result]=reactExports.useState(null),ref=reactExports.useRef(null)
+ const [times,repeat]=reactExports.useState('10'),[history,record]=reactExports.useState([])
+ const validTimes=Number.isInteger(+times)&&+times>=1&&+times<=30
  const live=!!(device&&!device.isMock&&device.vpId===0x534b875c&&api&&api.id===device.id)
  reactExports.useEffect(()=>{
-  result(null);set('')
+  result(null);set('');record([])
   const stop=()=>{if(ref.current)ref.current.cancel=true}
   const hidden=()=>{if(document.hidden)stop()}
   window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',hidden)
   return ()=>{stop();ref.current=null;window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hidden)}
  },[api,device,profile])
  const run=async (noise,probe=false)=>{
-  if(!live||ref.current||switching||checking)return
+  if(!live||ref.current||switching||checking||(probe&&!validTimes))return
+  const total=probe?+times:1,list=[]
+  record([])
   const token=ref.current={probe,mode:probe?0:noise?2:1};set('버전 확인 중…');result(null)
   try{
    const version=release87(await api.send(210,[84,75,1,0,0]))
@@ -524,12 +550,23 @@ function Diagnostics17(){
    if(probe&&!token.usb)throw Error('USB 연속 시험은 RC18 이상이 필요합니다.')
    if(token.cancel)return
    const keys=defs.map(({row,col},i)=>({row,col,name:getNameForByte(factoryLayers87[0][row*14+col],map,inverse),ap:rows?.[i]?.apData?.ap??base?.ap}))
+   for(let i=1;i<=total;i++){
+   if(token.cancel||ref.current!==token)return
+   Object.assign(token,{held:false,released:false,seconds:undefined})
+   const prefix=probe?i+' / '+total+'회 · ':''
    const report=await capture17(api,keys,noise,token,n=>{
     if(ref.current!==token||token.cancel)return
     token.seconds=n
-    set(!n?'결과 읽는 중…':(probe?(token.held?'이제 모든 키를 떼세요':token.released?'손을 떼고 기다리세요':'Shift를 한 번 눌렀다 떼세요'):noise?'키에서 손을 떼세요':'여러 키를 평소처럼 입력하세요')+' · '+n+'초')
+    set(prefix+(!n?'결과 읽는 중…':(probe?(token.held?'이제 모든 키를 떼세요':token.released?'손을 떼고 기다리세요':'Shift를 한 번 눌렀다 떼세요'):noise?'키에서 손을 떼세요':'여러 키를 평소처럼 입력하세요')+' · '+n+'초'))
    })
-   if(ref.current===token){result(report);set('측정 완료')}
+   if(token.cancel||ref.current!==token)return
+   if(probe){list.push(report.usb);record([...list])}
+   result(report)
+   if(i<total){
+    set(prefix+'종료 · 다음 안내가 뜨면 다시 누르세요')
+    await new Promise(resolve=>setTimeout(resolve,900))
+   }else set(prefix+'측정 완료')
+   }
   }catch(e){if(ref.current===token)set(token.cancel?'측정을 중단했습니다.':/RC1[78]/.test(e.message)?e.message:'측정 실패 · 연결과 사이클 카운터 지원 여부를 확인하세요.')}
   finally{if(ref.current===token){ref.current=null;set(x=>token.cancel?'측정을 중단했습니다.':x)}}
  }
@@ -540,6 +577,8 @@ function Diagnostics17(){
  ['브라우저 이벤트 간격 (ms)','표본', '평균','표준편차','P95','P99','최대'],['간격',data.gaps.length,...(data.gaps.length?measures17(data.gaps):[])]]:
  data?.items?[['물리 키','표본','최소 mm','최대 mm','변동폭 mm','AP mm','AP 도달'],...data.items.map(k=>[k.name,k.count,k.low,k.high,k.high-k.low,k.ap??'—',k.ap>0?k.hits:'—'])]:null
  if(data?.usb)deviceRows.push(...data.usb.csv)
+ const batch=history.length?series18(history):null
+ if(batch&&deviceRows)deviceRows.unshift(...batch.csv,['마지막 회차 상세'])
  const tasks=[
   ['USB 연속 시험','전송 속도 · Hz','키를 모두 뗀 상태의 보고를 반복해서 보내고, USB 전송이 초당 몇 번 완료되는지 확인합니다.','시작 후 Shift를 한 번 눌렀다 떼고 기다리세요.'],
   ['입력 성능 측정','타건 반응 · µs','센서 스캔, 입력 판정 후 전송 대기, USB 요청부터 완료까지 걸린 시간을 구간별로 확인합니다.','평소처럼 여러 키를 누르세요. 여기서 Hz는 타건에 따른 초당 보고 수입니다.'],
@@ -554,17 +593,23 @@ function Diagnostics17(){
   h('div',{className:'tasks18'},tasks.map(([name,title,desc,tip],i)=>
    h('article',{key:name,'data-current':mode===i},
     h('strong',null,title),h('p',null,desc),h('p',{id:'how18-'+i},tip),
-    h('button',{'aria-describedby':'how18-'+i,disabled:!!active||!live||switching||checking,onClick:()=>run(i===2,i===0)},name)))),
+    i===0&&h('label',{className:'times18'},'반복 횟수',h('input',{type:'number',min:1,max:30,step:1,disabled:!!active,value:times,onChange:e=>repeat(e.target.value)}),validTimes?'회 · 약 '+(5*times+Math.round((times-1)*.9))+'초':'1~30 정수 입력'),
+    h('button',{'aria-describedby':'how18-'+i,disabled:!!active||!live||switching||checking||(i===0&&!validTimes),onClick:()=>run(i===2,i===0)},name)))),
   (mode<0||mode===0)&&h('div',{className:'guide18'},
-   h('strong',null,'USB 연속 시험 · RC18 이상'),
+   h('strong',null,'USB 연속 시험 · RC18 이상 · 매 회차마다 안내에 맞춰 한 번씩 누르세요'),
    h('ol',null,['시험 시작',h(reactExports.Fragment,null,h('kbd',null,'⇧ Shift'),' 한 번 누르기'),'모든 키 떼기','끝날 때까지 기다리기'].map((label,i)=>
     h('li',{key:i,'aria-current':active?.seconds&&step===i?'step':undefined},label))),
    h('p',null,'왼쪽·오른쪽 Shift 모두 됩니다. A 같은 일반 키도 되지만 글자가 입력되지 않는 Shift를 권장합니다. 시험 중에는 입력이 늦어질 수 있습니다.')),
   active?.seconds>0&&h('progress',{className:'progress18',max:5,value:5-active.seconds,'aria-label':'측정 진행 시간'}),
-  data&&h('h3',{className:'result18'},tasks[mode][0]+' 결과'),
-  data?.usb&&h(UsbResult18,{usb:data.usb}),
+  batch&&h('section',{className:'batchHz18'},
+   h('h3',{className:'result18'},'USB 연속 시험 · '+history.length+'회 중 '+batch.n+'회 유효'),
+   h('div',null,batch.labels.map((name,i)=>h('div',{key:name},h('span',null,name),h('strong',null,batch.summary[i]?.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})??'—',' Hz')))),
+   h('p',null,'회차 평균은 유효한 각 회차를 같은 비중으로 계산합니다. 구간 합산은 전체 유효 간격 수를 해당 시간의 합으로 나눈 값입니다. 간격이 64개 미만인 회차는 제외합니다.'),
+   h('details',null,h('summary',null,'회차별 기록'),table(batch.header,batch.body))),
+  data&&!active&&h('h3',{className:'result18'},tasks[mode][0]+(batch?' · 마지막 회차 상세':' 결과')),
+  data?.usb&&!active&&h(UsbResult18,{usb:data.usb}),
   deviceRows&&h('button',{onClick:()=>csv17('87S-device',deviceRows)},'측정 CSV'),
-  data?.rows&&h(reactExports.Fragment,null,
+  data?.rows&&!active&&h(reactExports.Fragment,null,
    !data.usb?.probe&&h('p',null,'브라우저 누름·해제 간격 (자동 반복 제외) · '+(data.gaps.length?'평균 '+measures17(data.gaps)[0].toFixed(2)+' ms · '+data.gaps.length+'건':'표본 부족')+' · 타건 속도에 따라 달라집니다.'),
    table(['내부 측정 (µs)','표본','평균','P95','P99','최대'],data.rows.map(r=>[r.name,r.count,...r.values])),
    h('p',null,'측정 '+data.ms+' ms · '+data.cycles.toLocaleString()+' 사이클 · 전용 큐 최대 '+data.peak+'/255 · 포화 재시도 '+data.full+'회 · 공유 큐 대기 '+data.wait+'회 (가득 참 '+data.shared+'회)'),
@@ -2757,7 +2802,7 @@ Enter`,code:"KC_PENT",shortName:"N.Ent",title:"Numpad Enter"},{name:"Left Shift"
   transition: all 0.1s ease;
   flex-shrink: 0;
 
-  background: ${tt=>tt.$disabled?"var(--surface2)":tt.$mode==="danger"?"rgba(255, 107, 112, .12)":tt.$mode==="primary"?"var(--accent)":"var(--surface2)"};
+  background: ${tt=>tt.$disabled?"var(--surface2)":tt.$mode==="danger"?"rgba(255, 107, 112, .12)":tt.$mode==="primary"?"var(--control-fill87)":"var(--surface2)"};
 
   color: ${tt=>tt.$disabled?"var(--muted)":tt.$mode==="danger"?"var(--danger)":tt.$mode==="primary"?"var(--accent-text)":"var(--text)"};
 
@@ -2980,7 +3025,7 @@ Enter`,code:"KC_PENT",shortName:"N.Ent",title:"Numpad Enter"},{name:"Left Shift"
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: ${tt=>tt.$selected?"var(--accent)":"transparent"};
+    background: ${tt=>tt.$selected?"var(--control-fill87)":"transparent"};
   }
 `,ModeButton=dt.button`
   border: 0;
@@ -2993,7 +3038,7 @@ Enter`,code:"KC_PENT",shortName:"N.Ent",title:"Numpad Enter"},{name:"Left Shift"
   flex-grow: 1;
 
   &.active {
-    background: var(--accent);
+    background: var(--control-fill87);
     color: var(--accent-text);
   }
 `,ModeSegement=dt.div`
@@ -3576,7 +3621,7 @@ Enter`,code:"KC_PENT",shortName:"N.Ent",title:"Numpad Enter"},{name:"Left Shift"
   border: 1px solid var(--line);
 `,LayerItem=dt.div`
   border: 0;
-  background: ${tt=>tt.$active?"var(--accent)":"transparent"};
+  background: ${tt=>tt.$active?"var(--control-fill87)":"transparent"};
   color: ${tt=>tt.$active?"var(--accent-text)":"var(--muted)"};
   font-weight: ${tt=>tt.$active?"750":"normal"};
   padding: 6px 10px;
@@ -4212,7 +4257,7 @@ Enter`,code:"KC_PENT",shortName:"N.Ent",title:"Numpad Enter"},{name:"Left Shift"
   }
 
   &.active {
-    background: var(--accent);
+    background: var(--control-fill87);
     color: var(--accent-text);
   }
 
@@ -5550,7 +5595,7 @@ Enter`,code:"KC_PENT",shortName:"N.Ent",title:"Numpad Enter"},{name:"Left Shift"
   border: 1px solid var(--line);
 `,Option$1=dt.button`
   border: none;
-  background: ${tt=>tt.$active?"var(--accent)":"transparent"};
+  background: ${tt=>tt.$active?"var(--control-fill87)":"transparent"};
   color: ${tt=>tt.$disabled?"var(--muted)":tt.$active?"var(--accent-text)":"var(--muted)"};
   font-size: 10px;
   line-height: 1;
@@ -5578,7 +5623,7 @@ Enter`,code:"KC_PENT",shortName:"N.Ent",title:"Numpad Enter"},{name:"Left Shift"
 
     span {
       float: right;
-      background: var(--accent);
+      background: var(--control-fill87);
       color: var(--accent-text);
       border-radius: 4px;
       padding: 4px 7px;
@@ -6400,7 +6445,7 @@ ${yt}`)}return vt}(tt,"",0)}const isSaveFile=tt=>tt&&tt.name&&tt.layers&&tt.vend
     font-size: 14px;
 
     span {
-      background: var(--accent);
+      background: var(--control-fill87);
       color: var(--accent-text);
       border-radius: 4px;
       padding: 4px 7px;
@@ -6521,14 +6566,14 @@ ${yt}`)}return vt}(tt,"",0)}const isSaveFile=tt=>tt&&tt.name&&tt.layers&&tt.vend
     content: '';
     width: 6px;
     height: 6px;
-    background: var(--accent);
+    background: var(--control-fill87);
     border-radius: 50%;
   }
 `,SelectKey=dt.div`
   width: 42px;
   height: 42px;
   border-radius: 7px;
-  background: var(--accent);
+  background: var(--control-fill87);
   color: var(--accent-text);
   display: grid;
   place-items: center;
@@ -6555,7 +6600,7 @@ ${yt}`)}return vt}(tt,"",0)}const isSaveFile=tt=>tt&&tt.name&&tt.layers&&tt.vend
       width: 18px;
       height: 18px;
       border-radius: 4px;
-      background: var(--accent);
+      background: var(--control-fill87);
       color: var(--accent-text);
       display: grid;
       place-items: center;
@@ -6718,7 +6763,7 @@ ${yt}`)}return vt}(tt,"",0)}const isSaveFile=tt=>tt&&tt.name&&tt.layers&&tt.vend
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: ${tt=>tt.$selected?"var(--accent)":"transparent"};
+    background: ${tt=>tt.$selected?"var(--control-fill87)":"transparent"};
   }
 `,KeyboardSelectors=tt=>{const{t:nt}=useTranslation(),ot=useAppDispatch(),st=async()=>{const ft=await getRequestDevice();ft&&(await ot(setDeviceMode("normal")),tt.selectKeyboard(ft.__id))};return jsxRuntimeExports.jsx(jsxRuntimeExports.Fragment,{children:jsxRuntimeExports.jsxs(KeyboardList,{$show:tt.show,children:[tt.keyboards.map(ft=>jsxRuntimeExports.jsx(KeyboardButton,{$selected:ft.id===tt.selectedPath,onClick:()=>tt.selectKeyboard(ft.id),children:ft.productName},ft.id)),!isElectron&&jsxRuntimeExports.jsxs(KeyboardButton,{onClick:st,children:["+ ",nt("new keyboard")]})]})})},Badge=()=>{const tt=useAppDispatch(),nt=useAppSelector(getDefinitions),ot=useAppSelector(getDefinition),st=useAppSelector(getDevices),ft=useAppSelector(getDeviceId),[ht,gt]=reactExports.useState(!1),yt=reactExports.useMemo(()=>Object.values(st).filter(vt=>nt[vt.vpId]),[st,nt]),Lt=reactExports.useRef(null);return reactExports.useEffect(()=>{if(!ht)return;const vt=Et=>{Lt.current&&!Lt.current.contains(Et.target)&&gt(!1)};return document.addEventListener("mousedown",vt),()=>document.removeEventListener("mousedown",vt)},[ht]),!ot||!ft?null:jsxRuntimeExports.jsx(jsxRuntimeExports.Fragment,{children:jsxRuntimeExports.jsxs(Container$e,{ref:Lt,children:[jsxRuntimeExports.jsxs(KeyboardTitle,{onClick:()=>gt(!ht),$show:ht,children:[jsxRuntimeExports.jsx("span",{children:ot.name}),jsxRuntimeExports.jsx("i",{})]}),jsxRuntimeExports.jsx(KeyboardSelectors,{show:ht,selectedPath:ft,keyboards:yt,onClickOut:()=>gt(!1),selectKeyboard:vt=>{tt(changeDevice(vt)),gt(!1)}})]})})},Container$d=dt.div`
   position: relative;
@@ -6790,7 +6835,7 @@ ${yt}`)}return vt}(tt,"",0)}const isSaveFile=tt=>tt&&tt.name&&tt.layers&&tt.vend
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: ${tt=>tt.$selected?"var(--accent)":"transparent"};
+    background: ${tt=>tt.$selected?"var(--control-fill87)":"transparent"};
   }
 `,SelectLang=tt=>{const{selectedValue:nt,onChange:ot}=tt,[st,ft]=reactExports.useState({}),[ht,gt]=reactExports.useState(0),[yt,Lt]=reactExports.useState(!1),vt=st[ht]??[],Et=reactExports.useRef(null),bt=useDelayUnmount(yt,300),wt=reactExports.useMemo(()=>reactExports.Children.map(tt.children,()=>reactExports.createRef()),[]),At=reactExports.useMemo(()=>{const Ft=[],Ot={};return reactExports.Children.map(tt.children,(Mt,Dt)=>{if(!reactExports.isValidElement(Mt))return;const{value:$t,children:Ut,label:zt}=Mt.props;Ot[Dt]=[zt??Ut,Dt];const Gt=lodashExports.isEqual(nt,$t);Gt&&gt(Dt),Ft[Dt]=jsxRuntimeExports.jsx(OptionContainer,{ref:wt[Dt],$selected:Gt,onClick:()=>{tt.closeOnSelect&&Lt(!1),ot($t),gt(Dt)},children:Ut},Dt)}),ft(Ot),Ft},[tt.children,nt]),It=Ft=>{Et.current&&Et.current.contains(Ft.target)||Lt(!1)},Pt=()=>{Lt(!0)};return reactExports.useEffect(()=>{if(bt&&setTimeout(()=>document.addEventListener("click",It),0),wt){const Ft=wt[vt[1]].current;bt&&Ft&&Ft.parentElement&&(Ft.parentElement.scrollTop=Ft.offsetTop-(Ft.parentElement.offsetHeight-Ft.offsetHeight*2))}return()=>{document.removeEventListener("click",It)}},[bt]),jsxRuntimeExports.jsxs(Container$d,{$disabled:tt.disabled,onMouseLeave:Ft=>{Ft.stopPropagation()},children:[jsxRuntimeExports.jsxs(SelectedItem,{onClick:Pt,$show:bt,children:[jsxRuntimeExports.jsx("span",{className:"language-icon","aria-hidden":"true",children:"◎"}),jsxRuntimeExports.jsx(SelectedValue,{children:vt[0]})]}),bt&&jsxRuntimeExports.jsx(OptionsContainer,{children:jsxRuntimeExports.jsx(Options,{ref:Et,$show:yt,className:"custom-scrollbar",children:At})})]})},SelectOption=tt=>jsxRuntimeExports.jsx(OptionContainer,{children:tt.children}),Container$c=dt.div`
   position: relative;
@@ -6915,7 +6960,7 @@ ${yt}`)}return vt}(tt,"",0)}const isSaveFile=tt=>tt&&tt.name&&tt.layers&&tt.vend
   width: 37px;
   height: 37px;
   border-radius: 7px;
-  background: var(--accent);
+  background: var(--control-fill87);
   > svg {
     color: var(--accent-text);
     width: 30px;
@@ -6978,7 +7023,7 @@ ${yt}`)}return vt}(tt,"",0)}const isSaveFile=tt=>tt&&tt.name&&tt.layers&&tt.vend
   min-width: 190px;
   border: 0;
   border-radius: 6px;
-  background: var(--accent);
+  background: var(--control-fill87);
   color: var(--accent-text);
   font-size: 13px;
   font-weight: 800;
