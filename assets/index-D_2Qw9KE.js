@@ -552,7 +552,7 @@ function Diagnostics17(){
    const keys=defs.map(({row,col},i)=>({row,col,name:getNameForByte(factoryLayers87[0][row*14+col],map,inverse),ap:rows?.[i]?.apData?.ap??base?.ap}))
    for(let i=1;i<=total;i++){
    if(token.cancel||ref.current!==token)return
-   Object.assign(token,{held:false,released:false,seconds:undefined})
+   Object.assign(token,{held:false,released:false,seconds:undefined,round:i,total})
    const prefix=probe?i+' / '+total+'회 · ':''
    const report=await capture17(api,keys,noise,token,n=>{
     if(ref.current!==token||token.cancel)return
@@ -587,6 +587,11 @@ function Diagnostics17(){
  const active=ref.current
  const mode=active?active.mode:data?.items?2:data?.usb?.probe?0:data?.rows?1:-1
  const step=active?.seconds===undefined?0:active.held?2:active.released?3:1
+ const running=active?.probe&&!active.cancel&&active.seconds>0
+ const finished=!active&&batch&&status.endsWith('측정 완료')
+ const cue=running?['','Shift를 한 번 누르세요','이제 모든 키를 떼세요','손을 떼고 기다리세요'][step]:
+  active?active.cancel?'시험을 중단하고 있어요':active.seconds===0?'다음 안내까지 기다리세요':'시험을 준비하고 있어요':
+  finished?batch.n?'측정이 끝났어요':'표본이 부족해요. 다시 시작해 주세요':'USB 연속 시험 가이드'
  return h(reactExports.Fragment,null,h('section',{className:'diag17'},
   h('header',null,h('h2',null,'성능 진단'),h('span',{role:'status'},status||(live?'대기 중 · 기본 꺼짐':'RC17 이상 키보드를 연결하세요')),
   active?h('button',{onClick:()=>{ref.current.cancel=true;set('중단 중…')}},'중단'):h('small',null,'각 5초 · 자동 종료')),
@@ -595,12 +600,16 @@ function Diagnostics17(){
     h('strong',null,title),h('p',null,desc),h('p',{id:'how18-'+i},tip),
     i===0&&h('label',{className:'times18'},'반복 횟수',h('input',{type:'number',min:1,max:30,step:1,disabled:!!active,value:times,onChange:e=>repeat(e.target.value)}),validTimes?'회 · 약 '+(5*times+Math.round((times-1)*.9))+'초':'1~30 정수 입력'),
     h('button',{'aria-describedby':'how18-'+i,disabled:!!active||!live||switching||checking||(i===0&&!validTimes),onClick:()=>run(i===2,i===0)},name)))),
-  (mode<0||mode===0)&&h('div',{className:'guide18'},
-   h('strong',null,'USB 연속 시험 · RC18 이상 · 매 회차마다 안내에 맞춰 한 번씩 누르세요'),
+  (mode<0||mode===0)&&h('div',{className:'guide18','data-wait':!!((running&&step===3)||(finished&&batch.n))},
+   h('div',{className:'cue18'},
+    h('b',null,active?.round?active.round+' / '+active.total+'회':finished?'결과':'RC18 이상'),
+    h('strong',null,cue),
+    running&&h('time',null,active.seconds+'초 남음')),
    h('ol',null,['시험 시작',h(reactExports.Fragment,null,h('kbd',null,'⇧ Shift'),' 한 번 누르기'),'모든 키 떼기','끝날 때까지 기다리기'].map((label,i)=>
-    h('li',{key:i,'aria-current':active?.seconds&&step===i?'step':undefined},label))),
-   h('p',null,'왼쪽·오른쪽 Shift 모두 됩니다. A 같은 일반 키도 되지만 글자가 입력되지 않는 Shift를 권장합니다. 시험 중에는 입력이 늦어질 수 있습니다.')),
-  active?.seconds>0&&h('progress',{className:'progress18',max:5,value:5-active.seconds,'aria-label':'측정 진행 시간'}),
+    h('li',{key:i,'data-done':!!(running&&i<step),'aria-current':running&&step===i?'step':undefined},label))),
+   running&&h('progress',{className:'progress18',key:active.round,max:5,value:5-active.seconds,'aria-label':'현재 회차 진행 시간'}),
+   h('p',null,'매 회차마다 왼쪽 또는 오른쪽 Shift를 한 번만 눌렀다 떼세요. 일반 키도 사용할 수 있습니다. 시험 중에는 입력이 늦어질 수 있습니다.')),
+  active?.seconds>0&&!active.probe&&h('progress',{className:'progress18',max:5,value:5-active.seconds,'aria-label':'측정 진행 시간'}),
   batch&&h('section',{className:'batchHz18'},
    h('h3',{className:'result18'},'USB 연속 시험 · '+history.length+'회 중 '+batch.n+'회 유효'),
    h('div',null,batch.labels.map((name,i)=>h('div',{key:name},h('span',null,name),h('strong',null,batch.summary[i]?.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})??'—',' Hz')))),
